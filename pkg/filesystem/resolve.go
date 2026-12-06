@@ -115,7 +115,7 @@ func ResolveWorkspace(cfg *config.Config, opts ResolveOptions) (*ResolvedWorkspa
 			if name, registered := cfg.NameForWorkspacePath(root); registered {
 				return loadResolved(name, cfg.Workspaces[name], SourceRegistered)
 			}
-			return readResolved(root, SourceDiscovered)
+			return readResolved(cfg, root, SourceDiscovered)
 		}
 
 		// No flow.yaml anywhere above dir. A registered workspace may still claim this path —
@@ -157,7 +157,7 @@ func resolveOverride(cfg *config.Config, override string) (*ResolvedWorkspace, e
 	if name, found := cfg.NameForWorkspacePath(path); found {
 		return loadResolved(name, cfg.Workspaces[name], SourceOverride)
 	}
-	return readResolved(path, SourceOverride)
+	return readResolved(cfg, path, SourceOverride)
 }
 
 func looksLikePath(v string) bool {
@@ -252,8 +252,15 @@ func loadResolved(name, path string, src WorkspaceSource) (*ResolvedWorkspace, e
 
 // readResolved builds a result for a workspace found on disk but absent from the user config,
 // reading its flow.yaml without writing anything into a directory the user never registered.
-func readResolved(path string, src WorkspaceSource) (*ResolvedWorkspace, error) {
+//
+// A linked git worktree of a registered workspace takes that workspace's name. Run history files
+// a run under its workspace's name, so the folder name would scatter one repo's runs across a
+// workspace per worktree, none of which can be opened. The worktree still loads its own flow files.
+func readResolved(cfg *config.Config, path string, src WorkspaceSource) (*ResolvedWorkspace, error) {
 	name := filepath.Base(path)
+	if parent, ok := worktreeParent(cfg, path); ok {
+		name = parent
+	}
 	ws, err := ReadWorkspaceConfig(name, path)
 	if err != nil {
 		return nil, err
@@ -261,4 +268,61 @@ func readResolved(path string, src WorkspaceSource) (*ResolvedWorkspace, error) 
 	return &ResolvedWorkspace{
 		Workspace: ws, Name: name, Path: path, Registered: false, Source: src,
 	}, nil
+}
+
+// worktreeParent returns the registered workspace whose checkout path belongs to, when path is
+// inside a linked git worktree: the worktree's own root maps to the main checkout's root, and a
+// workspace nested in the repo to the same folder of the main checkout.
+func worktreeParent(cfg *config.Config, path string) (string, bool) {
+	if cfg == nil {
+		return "", false
+	}
+	for root := filepath.Clean(path); ; {
+		if _, err := os.Stat(filepath.Join(root, ".git")); err == nil {
+			main, ok := linkedWorktreeMain(root)
+			if !ok {
+				return "", false
+			}
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return "", false
+			}
+			return cfg.NameForWorkspacePath(filepath.Join(main, rel))
+		}
+		next := filepath.Dir(root)
+		if next == root {
+			return "", false
+		}
+		root = next
+	}
+}
+
+// linkedWorktreeMain returns the main working tree of the linked worktree rooted at dir. A
+// submodule's gitdir has no commondir and a bare repository has no working tree, so neither counts.
+func linkedWorktreeMain(dir string) (string, bool) {
+	data, err := os.ReadFile(filepath.Clean(filepath.Join(dir, ".git")))
+	if err != nil {
+		return "", false
+	}
+	gitDir, ok := strings.CutPrefix(strings.TrimSpace(string(data)), "gitdir:")
+	if !ok {
+		return "", false
+	}
+	gitDir = strings.TrimSpace(gitDir)
+	if !filepath.IsAbs(gitDir) {
+		gitDir = filepath.Join(dir, gitDir)
+	}
+	common, err := os.ReadFile(filepath.Clean(filepath.Join(gitDir, "commondir")))
+	if err != nil {
+		return "", false
+	}
+	commonDir := strings.TrimSpace(string(common))
+	if !filepath.IsAbs(commonDir) {
+		commonDir = filepath.Join(gitDir, commonDir)
+	}
+	commonDir = filepath.Clean(commonDir)
+	if filepath.Base(commonDir) != ".git" {
+		return "", false
+	}
+	return filepath.Dir(commonDir), true
 }
