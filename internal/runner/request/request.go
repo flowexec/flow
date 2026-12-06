@@ -11,7 +11,6 @@ import (
 	"github.com/pkg/errors"
 	"gopkg.in/yaml.v3"
 
-	"github.com/flowexec/flow/v2/internal/redact"
 	"github.com/flowexec/flow/v2/internal/runner"
 	"github.com/flowexec/flow/v2/internal/runner/engine"
 	"github.com/flowexec/flow/v2/internal/services/rest"
@@ -89,7 +88,7 @@ func (r *requestRunner) Exec(
 
 	log := logger.Log()
 	if requestSpec.LogResponse {
-		log.Info(fmt.Sprintf("Successfully sent request to %s", requestSpec.URL), "response", redact.String(respStr))
+		log.Info(fmt.Sprintf("Successfully sent request to %s", requestSpec.URL), "response", respStr)
 	} else {
 		log.Infof("Successfully sent request to %s", requestSpec.URL)
 	}

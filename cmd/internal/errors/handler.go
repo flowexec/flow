@@ -15,6 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/flowexec/flow/v2/cmd/internal/flags"
+	"github.com/flowexec/flow/v2/internal/redact"
 	"github.com/flowexec/flow/v2/pkg/context"
 	flowerrors "github.com/flowexec/flow/v2/pkg/errors"
 	"github.com/flowexec/flow/v2/pkg/logger"
@@ -70,7 +71,8 @@ func HandleUsage(ctx *context.Context, cmd *cobra.Command, format string, args .
 }
 
 func writeEnvelope(ctx *context.Context, format string, err error) {
-	env := flowerrors.NewEnvelope(codeFor(err), err.Error(), detailsFor(err))
+	// This envelope goes straight to stderr rather than through the logger and its redactor.
+	env := flowerrors.NewEnvelope(codeFor(err), redact.String(err.Error()), detailsFor(err))
 
 	var out io.Writer = os.Stderr
 	if ctx != nil {
