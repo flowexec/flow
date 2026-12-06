@@ -281,7 +281,9 @@ func registerUpdateWorkspaceCmd(ctx *context.Context, wsCmd *cobra.Command) {
 		Short:   "Pull latest changes for a git-sourced workspace.",
 		Long: "Pull the latest changes from the git remote for a workspace that was added from a Git URL. " +
 			"If NAME is omitted, the current workspace is used.\n\n" +
-			"This respects the branch or tag that was originally specified when the workspace was added.\n" +
+			"This respects the branch or tag that was originally specified when the workspace was added. " +
+			"A branch is fetched and fast-forwarded only, whatever your git pull settings; if it has " +
+			"diverged from the remote, nothing is changed and both sides' commit counts are reported.\n" +
 			"Use --force to discard local changes and hard reset to the remote.",
 		Args: cobra.MaximumNArgs(1),
 		ValidArgsFunction: func(_ *cobra.Command, _ []string, _ string) ([]cobra.Completion, cobra.ShellCompDirective) {
@@ -337,7 +339,7 @@ func updateWorkspaceFunc(ctx *context.Context, cmd *cobra.Command, args []string
 	}
 	if err != nil {
 		if !force {
-			logger.Log().Warnf("Hint: use --force to discard local changes and hard reset to remote")
+			logger.Log().Warnf("%s", updateFailureHint(workspaceName, wsPath, err))
 		}
 		errhandler.HandleFatal(ctx, cmd, errors.Wrap(err, "unable to update workspace"))
 	}
@@ -350,6 +352,24 @@ func updateWorkspaceFunc(ctx *context.Context, cmd *cobra.Command, args []string
 		"name": workspaceName,
 		"path": wsPath,
 	})
+}
+
+// updateFailureHint suggests how to recover from a failed update. Reconciling comes first: --force
+// discards local work.
+func updateFailureHint(name, path string, err error) string {
+	var diverged *git.DivergedError
+	if errors.As(err, &diverged) {
+		return fmt.Sprintf(
+			"Hint: reconcile '%s' in %s (for example 'git merge origin/%s' or 'git rebase origin/%s', "+
+				"then push), and update again. --force would discard its %d local commit(s).",
+			name, path, diverged.Branch, diverged.Branch, diverged.Ahead,
+		)
+	}
+	return fmt.Sprintf(
+		"Hint: if local changes in %s block the update, commit or stash them; "+
+			"--force discards them and hard resets '%s' to the remote.",
+		path, name,
+	)
 }
 
 func registerSwitchWorkspaceCmd(ctx *context.Context, setCmd *cobra.Command) {
