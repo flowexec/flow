@@ -49,3 +49,7 @@ jobs:
               "flow-cloudflare-account-id": "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}",
               "flow-cloudflare-api-token": "${{ secrets.CLOUDFLARE_API_TOKEN }}"
             }
+        env:
+          # The docs data loaders call the GitHub API at build time; unauthenticated
+          # calls share the runner IP's rate limit and fail the build with a 403.
+          GITHUB_TOKEN: ${{ github.token }}
