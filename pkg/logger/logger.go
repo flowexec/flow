@@ -9,6 +9,8 @@ import (
 
 	"github.com/flowexec/tuikit/io"
 	"github.com/flowexec/tuikit/themes"
+
+	"github.com/flowexec/flow/v2/internal/redact"
 )
 
 var (
@@ -69,27 +71,32 @@ func Init(opts InitOptions) {
 		if opts.StdOut == nil {
 			panic("logger output file is unset")
 		}
-
-		loggerOpts := []io.LoggerOptions{
-			io.WithOutput(opts.StdOut),
-			io.WithMode(opts.LogMode),
-		}
-
-		if opts.Theme != nil {
-			loggerOpts = append(loggerOpts, io.WithTheme(opts.Theme))
-		}
-		if opts.ArchiveDirectory != "" {
-			loggerOpts = append(loggerOpts, io.WithArchiveDirectory(opts.ArchiveDirectory))
-			if opts.ArchiveID != "" {
-				loggerOpts = append(loggerOpts, io.WithArchiveID(opts.ArchiveID))
-			}
-			if opts.ArchiveRetention != nil {
-				loggerOpts = append(loggerOpts, io.WithArchiveRetention(*opts.ArchiveRetention))
-			}
-		}
-
-		globalLogger = io.NewLogger(loggerOpts...)
+		globalLogger = newLogger(opts)
 	})
+}
+
+// newLogger builds the process logger. Its redactor masks every secret value the run resolves,
+// in flow's own log lines as well as command output, on both the terminal and the archive.
+func newLogger(opts InitOptions) *io.StandardLogger {
+	loggerOpts := []io.LoggerOptions{
+		io.WithOutput(opts.StdOut),
+		io.WithMode(opts.LogMode),
+		io.WithRedactor(redact.String),
+	}
+
+	if opts.Theme != nil {
+		loggerOpts = append(loggerOpts, io.WithTheme(opts.Theme))
+	}
+	if opts.ArchiveDirectory != "" {
+		loggerOpts = append(loggerOpts, io.WithArchiveDirectory(opts.ArchiveDirectory))
+		if opts.ArchiveID != "" {
+			loggerOpts = append(loggerOpts, io.WithArchiveID(opts.ArchiveID))
+		}
+		if opts.ArchiveRetention != nil {
+			loggerOpts = append(loggerOpts, io.WithArchiveRetention(*opts.ArchiveRetention))
+		}
+	}
+	return io.NewLogger(loggerOpts...)
 }
 
 // Log returns the global logger instance.

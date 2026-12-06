@@ -89,8 +89,8 @@ github.com/esiqveland/notify v0.13.3 h1:QCMw6o1n+6rl+oLUfg8P1IIDSFsDEb2WlXvVvIJb
 github.com/esiqveland/notify v0.13.3/go.mod h1:hesw/IRYTO0x99u1JPweAl4+5mwXJibQVUcP0Iu5ORE=
 github.com/expr-lang/expr v1.17.8 h1:W1loDTT+0PQf5YteHSTpju2qfUfNoBt4yw9+wOEU9VM=
 github.com/expr-lang/expr v1.17.8/go.mod h1:8/vRC7+7HBzESEqt5kKpYXxrxkr31SaO8r40VO/1IT4=
-github.com/flowexec/tuikit v0.7.0 h1:/WU8WNndVq4D5g2BW6nvWVcfDVKPFBFZfTmBzZZ8k84=
-github.com/flowexec/tuikit v0.7.0/go.mod h1:MAuurs/+cZ/aLMCaZ0UOEPiWoOoiUcXE376a43IE59g=
+github.com/flowexec/tuikit v0.7.1 h1:6R23UfmqRfIv/7JElyFpfE6d0T0L48NxbEJy0l2gEAA=
+github.com/flowexec/tuikit v0.7.1/go.mod h1:W2gG/z5kmLQXGumXDbRwXy7VmP6rN3A2qoil6E8lArs=
 github.com/flowexec/vault v0.4.1 h1:nIUlpAG18yEUAChmPW4B7DC5j8cZBoDzfaCqxjZld+o=
 github.com/flowexec/vault v0.4.1/go.mod h1:j7D5sJgg6Shrl9KmJZm4S2oWitApSvfZHfg9w4FT6MQ=
 github.com/frankban/quicktest v1.14.6 h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHkI4W8=

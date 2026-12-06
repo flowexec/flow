@@ -271,9 +271,10 @@ executables:
 
 ### Masking in Output
 
-When an executable prints a value it received through `secretRef`, flow shows `****` in its place.
-That applies to the terminal, the archived logs (`flow logs`), the run history, and the output MCP
-clients read. flow also masks the value's base64, URL-encoded, and JSON-escaped forms, each line of a
+When a value an executable received through `secretRef` shows up in output, flow shows `****` in
+its place. That covers the executable's own output and flow's messages about the run (errors,
+logged responses, debug lines), wherever they land: the terminal, the archived logs (`flow logs`),
+the run history, `--output json` error envelopes, and the output MCP clients read. flow also masks the value's base64, URL-encoded, and JSON-escaped forms, each line of a
 multi-line secret, and a vault key read from an environment variable.
 
 Masking runs on values flow resolved for the run and keeps them only in memory. It can't catch:

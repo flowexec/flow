@@ -15,6 +15,7 @@ import (
 	"go.uber.org/mock/gomock"
 	"gopkg.in/yaml.v3"
 
+	"github.com/flowexec/flow/v2/internal/redact"
 	"github.com/flowexec/flow/v2/internal/runner/mocks"
 	"github.com/flowexec/flow/v2/pkg/cache"
 	cacheMocks "github.com/flowexec/flow/v2/pkg/cache/mocks"
@@ -142,6 +143,7 @@ func NewContext(ctx stdCtx.Context, tb testing.TB) *Context {
 		tuikitIO.WithOutput(stdOut),
 		tuikitIO.WithTheme(logger.Theme("")),
 		tuikitIO.WithMode(tuikitIO.Text),
+		tuikitIO.WithRedactor(redact.String),
 		tuikitIO.WithExitFunc(recorder.exit),
 	)
 	logger.Init(logger.InitOptions{Logger: tempLogger, TestingTB: tb})
@@ -226,6 +228,7 @@ func ResetTestContext(ctx *Context, tb testing.TB) {
 		tuikitIO.WithOutput(stdOut),
 		tuikitIO.WithTheme(logger.Theme("")),
 		tuikitIO.WithMode(tuikitIO.Text),
+		tuikitIO.WithRedactor(redact.String),
 		tuikitIO.WithExitFunc(ctx.exit.exit),
 	)
 	logger.Init(logger.InitOptions{Logger: newLogger, TestingTB: tb})
@@ -339,6 +342,7 @@ func NewDiscoveryContext(
 			tuikitIO.WithOutput(stdOut),
 			tuikitIO.WithTheme(logger.Theme("")),
 			tuikitIO.WithMode(tuikitIO.Text),
+			tuikitIO.WithRedactor(redact.String),
 		),
 		TestingTB: tb,
 	})

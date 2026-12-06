@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -11,6 +12,7 @@ import (
 
 	errhandler "github.com/flowexec/flow/v2/cmd/internal/errors"
 	"github.com/flowexec/flow/v2/cmd/internal/flags"
+	"github.com/flowexec/flow/v2/internal/redact"
 	"github.com/flowexec/flow/v2/pkg/context"
 	flowerrors "github.com/flowexec/flow/v2/pkg/errors"
 )
@@ -94,6 +96,24 @@ func TestHandleFatal_JSONEnvelope(t *testing.T) {
 	}
 	if env.Error.Message == "" {
 		t.Fatalf("expected non-empty message")
+	}
+}
+
+func TestHandleFatal_EnvelopeMasksSecrets(t *testing.T) {
+	const secret = "envelope-s3cret-value"
+	redact.Reset()
+	t.Cleanup(redact.Reset)
+	redact.Add("vault/token", secret)
+
+	ctx, stderr := newCtxWithStderr(t)
+	withExitCapture(t)
+	if _, recovered := runHandleFatal(ctx, newCmdWithOutput("json"), errors.New("auth failed for "+secret)); !recovered {
+		t.Fatalf("expected ExitFunc to be invoked")
+	}
+
+	out := readAll(t, stderr.Name())
+	if strings.Contains(out, secret) || !strings.Contains(out, redact.Mask) {
+		t.Fatalf("envelope should mask the secret: %s", out)
 	}
 }
 
