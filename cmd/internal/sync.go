@@ -134,7 +134,7 @@ func pullGitWorkspaces(ctx *context.Context, force bool) []string {
 		if pullErr != nil {
 			logger.Log().Errorf("Failed to pull workspace '%s': %v", name, pullErr)
 			if !force {
-				logger.Log().Warnf("Hint: if '%s' has local changes blocking the pull, use --force to hard reset to remote", name)
+				logger.Log().Warnf("%s", updateFailureHint(name, path, pullErr))
 			}
 			failed = append(failed, name)
 			continue

@@ -1,6 +1,7 @@
 package git_test
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -244,5 +245,115 @@ var _ = Describe("ResolveCheckout", func() {
 	It("prefers the caller's worktree of the same repository", func() {
 		got := git.ResolveCheckout("/ws", true, repo, worktree)
 		Expect(resolved(got)).To(Equal(resolved(worktree)))
+	})
+})
+
+var _ = Describe("Pull", func() {
+	var origin, upstream, clone string
+
+	gitIn := func(dir string, args ...string) string {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		Expect(err).NotTo(HaveOccurred(), string(out))
+		return string(out)
+	}
+	commitFile := func(dir, name, content string) {
+		Expect(os.WriteFile(filepath.Join(dir, name), []byte(content), 0600)).To(Succeed())
+		gitIn(dir, "add", name)
+		gitIn(dir, "commit", "-q", "-m", name)
+	}
+	identify := func(dir string) {
+		gitIn(dir, "config", "user.email", "test@test.com")
+		gitIn(dir, "config", "user.name", "Test")
+	}
+	head := func(dir string) string { return gitIn(dir, "rev-parse", "HEAD") }
+
+	BeforeEach(func() {
+		base := GinkgoT().TempDir()
+		origin = filepath.Join(base, "origin.git")
+		upstream = filepath.Join(base, "upstream")
+		clone = filepath.Join(base, "clone")
+		gitIn(base, "init", "-q", "--bare", "-b", "main", origin)
+		gitIn(base, "clone", "-q", origin, upstream)
+		identify(upstream)
+		commitFile(upstream, "a.txt", "a")
+		gitIn(upstream, "push", "-q", "origin", "main")
+		gitIn(base, "clone", "-q", origin, clone)
+		identify(clone)
+	})
+
+	DescribeTable("fast-forwards whatever the pull settings",
+		func(config ...string) {
+			for i := 0; i < len(config); i += 2 {
+				gitIn(clone, "config", config[i], config[i+1])
+			}
+			commitFile(upstream, "b.txt", "b")
+			gitIn(upstream, "push", "-q", "origin", "main")
+
+			Expect(git.Pull(clone, "main", "branch")).To(Succeed())
+			Expect(head(clone)).To(Equal(head(upstream)))
+			Expect(gitIn(clone, "rev-list", "--merges", "--count", "HEAD")).To(Equal("0\n"))
+		},
+		Entry("no pull policy"),
+		Entry("pull.rebase=true", "pull.rebase", "true"),
+		Entry("pull.ff=false", "pull.ff", "false"),
+		Entry("merge.ff=false", "merge.ff", "false"),
+	)
+
+	It("does nothing when already up to date", func() {
+		before := head(clone)
+		Expect(git.Pull(clone, "main", "branch")).To(Succeed())
+		Expect(head(clone)).To(Equal(before))
+	})
+
+	It("keeps local commits when only the local branch moved", func() {
+		commitFile(clone, "local.txt", "mine")
+		before := head(clone)
+		Expect(git.Pull(clone, "", "")).To(Succeed())
+		Expect(head(clone)).To(Equal(before))
+	})
+
+	It("reports divergence and changes nothing", func() {
+		gitIn(clone, "config", "pull.rebase", "true")
+		commitFile(clone, "local.txt", "mine")
+		commitFile(upstream, "b.txt", "b")
+		commitFile(upstream, "c.txt", "c")
+		gitIn(upstream, "push", "-q", "origin", "main")
+		before := head(clone)
+
+		err := git.Pull(clone, "main", "branch")
+		var diverged *git.DivergedError
+		Expect(errors.As(err, &diverged)).To(BeTrue(), "got %v", err)
+		Expect(*diverged).To(Equal(git.DivergedError{Branch: "main", Ahead: 1, Behind: 2}))
+		Expect(head(clone)).To(Equal(before))
+		Expect(gitIn(clone, "status", "--porcelain")).To(BeEmpty())
+	})
+
+	It("follows the branch's own remote-tracking ref, not FETCH_HEAD", func() {
+		gitIn(upstream, "checkout", "-q", "-b", "other")
+		commitFile(upstream, "other.txt", "other")
+		gitIn(upstream, "push", "-q", "origin", "other")
+		gitIn(upstream, "checkout", "-q", "main")
+		commitFile(upstream, "b.txt", "b")
+		gitIn(upstream, "push", "-q", "origin", "main")
+		// An unrelated fetch leaves FETCH_HEAD pointing at another branch.
+		gitIn(clone, "fetch", "-q", "origin", "other")
+
+		Expect(git.Pull(clone, "main", "branch")).To(Succeed())
+		Expect(head(clone)).To(Equal(head(upstream)))
+	})
+
+	It("refuses when another branch is checked out", func() {
+		gitIn(clone, "checkout", "-q", "-b", "feature")
+		Expect(git.Pull(clone, "main", "branch")).To(MatchError(ContainSubstring("tracks main")))
+	})
+
+	It("hard resets to the branch's remote-tracking ref when forced", func() {
+		commitFile(clone, "local.txt", "mine")
+		commitFile(upstream, "b.txt", "b")
+		gitIn(upstream, "push", "-q", "origin", "main")
+		Expect(git.ResetPull(clone, "main", "branch")).To(Succeed())
+		Expect(head(clone)).To(Equal(head(upstream)))
 	})
 })

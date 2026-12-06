@@ -11,7 +11,7 @@ Pull latest changes for a git-sourced workspace.
 
 Pull the latest changes from the git remote for a workspace that was added from a Git URL. If NAME is omitted, the current workspace is used.
 
-This respects the branch or tag that was originally specified when the workspace was added.
+This respects the branch or tag that was originally specified when the workspace was added. A branch is fetched and fast-forwarded only, whatever your git pull settings; if it has diverged from the remote, nothing is changed and both sides' commit counts are reported.
 Use --force to discard local changes and hard reset to the remote.
 
 ```shell

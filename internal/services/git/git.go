@@ -228,14 +228,28 @@ func Clone(gitURL, targetDir, branch, tag string, depth int) error {
 	return nil
 }
 
-// Pull fetches and pulls the latest changes for a git repository.
-// If the workspace was cloned with a specific branch, it pulls that branch.
-// If it was cloned with a tag, it fetches tags and checks out the tag.
+// DivergedError reports a branch whose local and remote histories have both moved on, so a
+// fast-forward isn't possible. Nothing was changed when it is returned.
+type DivergedError struct {
+	Branch string
+	Ahead  int
+	Behind int
+}
+
+func (e *DivergedError) Error() string {
+	return fmt.Sprintf(
+		"branch %s has diverged from origin/%s: %d local commit(s) not on origin, %d on origin not here; "+
+			"nothing was changed",
+		e.Branch, e.Branch, e.Ahead, e.Behind,
+	)
+}
+
+// Pull updates a git workspace. A branch is fetched by name into its remote-tracking ref and fast-forwarded
+// to it, never merged or rebased, whatever the user's pull settings say. A local branch with commits of
+// its own is left as it is. A tag is fetched and checked out.
 func Pull(repoDir, ref, refType string) error {
-	if info, err := os.Stat(repoDir); err != nil {
-		return fmt.Errorf("git repo %s does not exist: %w", repoDir, err)
-	} else if !info.IsDir() {
-		return fmt.Errorf("git repo %s is not a directory", repoDir)
+	if err := checkRepoDir(repoDir); err != nil {
+		return err
 	}
 
 	if refType == refTypeTag {
@@ -250,18 +264,33 @@ func Pull(repoDir, ref, refType string) error {
 		return nil
 	}
 
-	// For branches (or no ref), do a regular pull
-	return runGit(repoDir, "pull", "--progress")
+	branch, err := trackedBranch(repoDir, ref)
+	if err != nil {
+		return err
+	}
+	remoteRef, err := fetchBranch(repoDir, branch)
+	if err != nil {
+		return err
+	}
+	ahead, behind, err := aheadBehind(repoDir, remoteRef)
+	if err != nil {
+		return err
+	}
+	switch {
+	case behind == 0:
+		return nil
+	case ahead > 0:
+		return &DivergedError{Branch: branch, Ahead: ahead, Behind: behind}
+	}
+	return runGit(repoDir, "merge", "--ff-only", "--no-edit", remoteRef)
 }
 
 // ResetPull performs a force update by resetting the working tree to match the remote.
-// For branches, it fetches and does a hard reset to the remote tracking branch.
+// For branches, it fetches the branch and hard resets to its remote-tracking ref.
 // For tags, it fetches tags and checks out the specified tag, discarding local changes.
 func ResetPull(repoDir, ref, refType string) error {
-	if info, err := os.Stat(repoDir); err != nil {
-		return fmt.Errorf("git repo %s does not exist: %w", repoDir, err)
-	} else if !info.IsDir() {
-		return fmt.Errorf("git repo %s is not a directory", repoDir)
+	if err := checkRepoDir(repoDir); err != nil {
+		return err
 	}
 
 	if !IsRepoRoot(repoDir) {
@@ -279,20 +308,64 @@ func ResetPull(repoDir, ref, refType string) error {
 		return runGit(repoDir, "clean", "-fd")
 	}
 
-	// For branches: fetch, then hard reset to remote
-	if err := runGit(repoDir, "fetch", "--progress"); err != nil {
+	branch, err := trackedBranch(repoDir, ref)
+	if err != nil {
 		return err
 	}
-
-	// Determine the remote tracking ref
-	resetTarget := "FETCH_HEAD"
-	if ref != "" {
-		resetTarget = "origin/" + ref
+	remoteRef, err := fetchBranch(repoDir, branch)
+	if err != nil {
+		return err
 	}
-	if err := runGit(repoDir, "reset", "--hard", resetTarget); err != nil {
+	if err := runGit(repoDir, "reset", "--hard", remoteRef); err != nil {
 		return err
 	}
 	return runGit(repoDir, "clean", "-fd")
+}
+
+func checkRepoDir(repoDir string) error {
+	if info, err := os.Stat(repoDir); err != nil {
+		return fmt.Errorf("git repo %s does not exist: %w", repoDir, err)
+	} else if !info.IsDir() {
+		return fmt.Errorf("git repo %s is not a directory", repoDir)
+	}
+	return nil
+}
+
+// trackedBranch returns the branch to update: the configured one, which must be checked out, or the
+// current branch when none is configured.
+func trackedBranch(repoDir, ref string) (string, error) {
+	out, err := gitOutput(repoDir, "symbolic-ref", "--short", "-q", "HEAD")
+	current := strings.TrimSpace(out)
+	if err != nil || current == "" {
+		return "", fmt.Errorf("%s has no branch checked out (detached HEAD); nothing to update", repoDir)
+	}
+	if ref != "" && ref != current {
+		return "", fmt.Errorf("%s has branch %s checked out, but the workspace tracks %s; nothing was changed",
+			repoDir, current, ref)
+	}
+	return current, nil
+}
+
+// fetchBranch fetches one branch from origin into its remote-tracking ref and returns that ref. It names
+// the destination rather than reading FETCH_HEAD, which a concurrent fetch can overwrite.
+func fetchBranch(repoDir, branch string) (string, error) {
+	remoteRef := "refs/remotes/origin/" + branch
+	refspec := "+refs/heads/" + branch + ":" + remoteRef
+	if err := runGit(repoDir, "fetch", "--progress", "--no-write-fetch-head", "origin", refspec); err != nil {
+		return "", err
+	}
+	return remoteRef, nil
+}
+
+func aheadBehind(repoDir, remoteRef string) (ahead, behind int, err error) {
+	out, err := gitOutput(repoDir, "rev-list", "--left-right", "--count", "HEAD..."+remoteRef)
+	if err != nil {
+		return 0, 0, err
+	}
+	if _, err := fmt.Sscanf(strings.TrimSpace(out), "%d\t%d", &ahead, &behind); err != nil {
+		return 0, 0, fmt.Errorf("unexpected rev-list output %q: %w", out, err)
+	}
+	return ahead, behind, nil
 }
 
 // EnsureInstalled checks that the git binary is available on PATH.
