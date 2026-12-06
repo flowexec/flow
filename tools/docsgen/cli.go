@@ -27,6 +27,8 @@ var (
 	columnGapRe = regexp.MustCompile(`\s{2,}`)
 )
 
+const boolSuffix = "[=true|false]"
+
 type flagDoc struct {
 	short string
 	name  string
@@ -206,6 +208,10 @@ func parseFlagBlock(body []string) ([]flagDoc, bool) {
 			desc = strings.TrimSpace(rest[gap[1]:])
 		} else {
 			value = strings.TrimSpace(rest)
+		}
+		// pflag appends this to every bool flag; it carries no type information.
+		if value == boolSuffix {
+			value = ""
 		}
 
 		flags = append(flags, flagDoc{
