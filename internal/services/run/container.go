@@ -199,8 +199,10 @@ func RunContainer(
 	// host process environment (DOCKER_HOST, HOME, PATH, ...) while the container
 	// receives its environment exclusively via --env-file.
 	cmd.Stdin = stdIn
-	cmd.Stdout = stdOutWriter(logMode, logger, task, flattenedFields...)
-	cmd.Stderr = stdErrWriter(logMode, logger, task, flattenedFields...)
+	stdOut, stdErr, flush := outputWriters(logMode, logger, task, flattenedFields...)
+	defer flush()
+	cmd.Stdout = stdOut
+	cmd.Stderr = stdErr
 	cmd.WaitDelay = 5 * time.Second
 
 	store.MarkRunStarted()

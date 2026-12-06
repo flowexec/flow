@@ -269,6 +269,20 @@ executables:
       cmd: ./deploy-environments.sh
 ```
 
+### Masking in Output
+
+When an executable prints a value it received through `secretRef`, flow shows `****` in its place.
+That applies to the terminal, the archived logs (`flow logs`), the run history, and the output MCP
+clients read. flow also masks the value's base64, URL-encoded, and JSON-escaped forms, each line of a
+multi-line secret, and a vault key read from an environment variable.
+
+Masking runs on values flow resolved for the run and keeps them only in memory. It can't catch:
+
+- values shorter than 4 characters (flow warns when it skips one)
+- secrets a script fetches on its own, e.g. by calling a cloud CLI
+- values a script transforms before printing (substrings, hashes)
+- files a script writes, including a request's `responseFile`
+
 ## Secret Management
 
 ### Adding Secrets

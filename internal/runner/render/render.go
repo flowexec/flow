@@ -15,6 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/flowexec/flow/v2/internal/io"
+	"github.com/flowexec/flow/v2/internal/redact"
 	"github.com/flowexec/flow/v2/internal/runner"
 	"github.com/flowexec/flow/v2/internal/runner/engine"
 	"github.com/flowexec/flow/v2/internal/utils/env"
@@ -127,6 +128,7 @@ func (r *renderRunner) Exec(
 	if err != nil {
 		return errors.Wrapf(err, "unable to parse template file %s", contentFile)
 	}
+	data = redact.String(data)
 
 	logger.Log().Infof("Rendering content from file %s", contentFile)
 

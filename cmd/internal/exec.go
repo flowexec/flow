@@ -25,6 +25,7 @@ import (
 	errhandler "github.com/flowexec/flow/v2/cmd/internal/errors"
 	"github.com/flowexec/flow/v2/cmd/internal/flags"
 	"github.com/flowexec/flow/v2/internal/io"
+	"github.com/flowexec/flow/v2/internal/redact"
 	"github.com/flowexec/flow/v2/internal/runner"
 	"github.com/flowexec/flow/v2/internal/runner/engine"
 	"github.com/flowexec/flow/v2/internal/runner/exec"
@@ -937,11 +938,15 @@ func recordExecution(
 	}
 	if runErr != nil {
 		record.ExitCode = exitCode(runErr)
-		record.Error = runErr.Error()
+		record.Error = redact.String(runErr.Error())
 		record.Status = store.RunFailed
 		if isRunCancelled(runErr) {
 			record.Status = store.RunCancelled
 		}
+	}
+	for name, n := range redact.Counts() {
+		logger.Log().Debugf("masked %d occurrence(s) of %s", n, name)
+		record.Redactions += n
 	}
 	if archivePath := findArchiveByID(ctx.LogArchiveID); archivePath != "" {
 		record.LogArchiveID = archivePath

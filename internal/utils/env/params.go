@@ -3,8 +3,11 @@ package env
 import (
 	"errors"
 	"fmt"
+	"os"
 
+	"github.com/flowexec/flow/v2/internal/redact"
 	"github.com/flowexec/flow/v2/internal/vault"
+	"github.com/flowexec/flow/v2/pkg/logger"
 	"github.com/flowexec/flow/v2/types/executable"
 )
 
@@ -53,14 +56,48 @@ func resolveSecretValue(
 	if rVault == "" {
 		rVault = currentVault
 	}
-	_, v, err := vault.VaultFromName(rVault)
+	cfg, v, err := vault.VaultFromName(rVault)
 	if err != nil {
 		return "", err
 	}
 	defer v.Close()
+	registerVaultKeys(cfg)
 	secret, err := v.GetSecret(key)
 	if err != nil {
 		return "", fmt.Errorf("secret %q in vault %q: %w", key, rVault, err)
 	}
-	return secret.PlainTextString(), nil
+	value := secret.PlainTextString()
+	if !redact.Add(secretRef, value) {
+		logger.Log().Warnf("secret %q is shorter than %d characters and will not be masked in output",
+			secretRef, redact.MinLength)
+	}
+	return value, nil
+}
+
+// registerVaultKeys masks a vault's encryption key or identity when it is read from an env var
+// (and so reachable by the executable). Keys read from files are left to the vault module.
+func registerVaultKeys(cfg *vault.VaultConfig) {
+	if cfg == nil {
+		return
+	}
+	var envNames []string
+	if cfg.Aes != nil {
+		for _, src := range cfg.Aes.KeySource {
+			if src.Type == "env" {
+				envNames = append(envNames, src.Name)
+			}
+		}
+	}
+	if cfg.Age != nil {
+		for _, src := range cfg.Age.IdentitySources {
+			if src.Type == "env" {
+				envNames = append(envNames, src.Name)
+			}
+		}
+	}
+	for _, name := range envNames {
+		if val := os.Getenv(name); val != "" {
+			redact.Add(name, val)
+		}
+	}
 }
