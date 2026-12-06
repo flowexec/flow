@@ -146,6 +146,8 @@ type ExecutionRecord struct {
 	PID int `json:"pid,omitempty"`
 	// LogArchiveID links this record to a tuikit log archive entry for cross-referencing.
 	LogArchiveID string `json:"logArchiveId,omitempty"`
+	// Redactions counts secret values masked in the run's output.
+	Redactions int `json:"redactions,omitempty"`
 
 	// Command is the shell command for an ad-hoc (transient) run; empty for named executables.
 	Command string `json:"command,omitempty"`

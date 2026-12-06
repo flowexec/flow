@@ -7,9 +7,11 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/flowexec/vault"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/flowexec/flow/v2/internal/redact"
 	"github.com/flowexec/flow/v2/tests/utils"
 )
 
@@ -70,6 +72,32 @@ var _ = Describe("exec e2e", func() {
 			Expect(out).To(ContainSubstring("value1"))
 			Expect(out).To(ContainSubstring("value2"))
 			Expect(out).To(ContainSubstring("value3"))
+		})
+	})
+
+	When("a secret param's value is printed", func() {
+		It("masks it in the output", func() {
+			DeferCleanup(redact.Reset)
+			runner := utils.NewE2ECommandRunner()
+			keyEnv := "FLOW_TEST_MASK_VAULT_KEY"
+			key, err := vault.GenerateEncryptionKey()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(os.Setenv(keyEnv, key)).To(Succeed())
+			DeferCleanup(os.Unsetenv, keyEnv)
+
+			Expect(runner.Run(ctx.Context, "vault", "create", "masking", "--key-env", keyEnv)).To(Succeed())
+			Expect(runner.Run(ctx.Context, "vault", "switch", "masking")).To(Succeed())
+			const value = "e2e-masked-s3cret-value"
+			Expect(runner.Run(ctx.Context, "secret", "set", "flow-example-secret", value)).To(Succeed())
+
+			// secret set consumes stdin; give the exec run fresh IO.
+			utils.ResetTestContext(ctx, GinkgoTB())
+			stdOut := ctx.StdOut()
+			Expect(runner.Run(ctx.Context, "exec", "examples:with-params", "--param", "PARAM3=prompted")).
+				To(Succeed())
+			out, _ := readFileContent(stdOut)
+			Expect(out).To(ContainSubstring("key=PARAM2, secret=flow-example-secret, value=" + redact.Mask))
+			Expect(out).NotTo(ContainSubstring(value))
 		})
 	})
 

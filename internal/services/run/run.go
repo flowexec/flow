@@ -15,6 +15,7 @@ import (
 	"mvdan.cc/sh/v3/interp"
 	"mvdan.cc/sh/v3/syntax"
 
+	"github.com/flowexec/flow/v2/internal/redact"
 	"github.com/flowexec/flow/v2/pkg/store"
 )
 
@@ -51,15 +52,13 @@ func RunCmd(
 	for k, v := range logFields {
 		flattenedFields = append(flattenedFields, k, v)
 	}
+	stdOut, stdErr, flush := outputWriters(logMode, logger, task, flattenedFields...)
+	defer flush()
 	runner, err := interp.New(
 		interp.Dir(dir),
 		interp.Env(expand.ListEnviron(envList...)),
 		interp.ExecHandlers(execHandlers()...),
-		interp.StdIO(
-			stdIn,
-			stdOutWriter(logMode, logger, task, flattenedFields...),
-			stdErrWriter(logMode, logger, task, flattenedFields...),
-		),
+		interp.StdIO(stdIn, stdOut, stdErr),
 	)
 	if err != nil {
 		return fmt.Errorf("unable to create runner - %w", err)
@@ -151,8 +150,10 @@ func runNativeFile(
 	cmd.Dir = dir
 	cmd.Env = envList
 	cmd.Stdin = stdIn
-	cmd.Stdout = stdOutWriter(logMode, logger, task, flattenedFields...)
-	cmd.Stderr = stdErrWriter(logMode, logger, task, flattenedFields...)
+	stdOut, stdErr, flush := outputWriters(logMode, logger, task, flattenedFields...)
+	defer flush()
+	cmd.Stdout = stdOut
+	cmd.Stderr = stdErr
 
 	store.MarkRunStarted()
 	if err := cmd.Run(); err != nil {
@@ -193,14 +194,12 @@ func runShellFile(
 	for k, v := range logFields {
 		flattenedFields = append(flattenedFields, k, v)
 	}
+	stdOut, stdErr, flush := outputWriters(logMode, logger, task, flattenedFields...)
+	defer flush()
 	runner, err := interp.New(
 		interp.Env(expand.ListEnviron(envList...)),
 		interp.ExecHandlers(execHandlers()...),
-		interp.StdIO(
-			stdIn,
-			stdOutWriter(logMode, logger, task, flattenedFields...),
-			stdErrWriter(logMode, logger, task, flattenedFields...),
-		),
+		interp.StdIO(stdIn, stdOut, stdErr),
 	)
 	if err != nil {
 		return fmt.Errorf("unable to create runner - %w", err)
@@ -218,12 +217,17 @@ func runShellFile(
 	return nil
 }
 
-func stdOutWriter(mode io.LogMode, logger io.Logger, task *io.TaskContext, logFields ...any) stdio.Writer {
-	return io.StdOutWriter{LogFields: logFields, Logger: logger, LogMode: &mode, Task: task}
-}
-
-func stdErrWriter(mode io.LogMode, logger io.Logger, task *io.TaskContext, logFields ...any) stdio.Writer {
-	return io.StdErrWriter{LogFields: logFields, Logger: logger, LogMode: &mode, Task: task}
+// outputWriters returns the child's stdout and stderr writers, masking registered secret values.
+// Call flush once the child exits to emit any output held back as a possible partial match.
+func outputWriters(
+	mode io.LogMode, logger io.Logger, task *io.TaskContext, logFields ...any,
+) (stdOut, stdErr stdio.Writer, flush func()) {
+	out := redact.NewWriter(io.StdOutWriter{LogFields: logFields, Logger: logger, LogMode: &mode, Task: task})
+	errW := redact.NewWriter(io.StdErrWriter{LogFields: logFields, Logger: logger, LogMode: &mode, Task: task})
+	return out, errW, func() {
+		_ = out.Flush()
+		_ = errW.Flush()
+	}
 }
 
 func setupColorEnvironment() {
