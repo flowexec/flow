@@ -562,26 +562,29 @@ func (s *BoltDataStore) SetProcessVar(bucketID, key, value string) error {
 
 // GetProcessVar retrieves the value for key in bucketID, falling back to RootBucket if not found.
 func (s *BoltDataStore) GetProcessVar(bucketID, key string) (string, error) {
-	var value []byte
+	var value string
 	err := s.open(func(db *bolt.DB) error {
 		return db.View(func(tx *bolt.Tx) error {
+			var v []byte
 			bucket, _ := processBucketFor(tx, bucketID, false)
 			if bucket != nil {
-				value = bucket.Get([]byte(key))
+				v = bucket.Get([]byte(key))
 			}
-			if value == nil && bucketID != RootBucket {
+			if v == nil && bucketID != RootBucket {
 				rootBucket, _ := processBucketFor(tx, RootBucket, false)
 				if rootBucket != nil {
-					value = rootBucket.Get([]byte(key))
+					v = rootBucket.Get([]byte(key))
 				}
 			}
-			if value == nil {
+			if v == nil {
 				return fmt.Errorf("key %s not found in bucket %s", key, bucketID)
 			}
+			// bbolt values point into the mmap, which is unmapped when the DB closes.
+			value = string(v)
 			return nil
 		})
 	})
-	return string(value), err
+	return value, err
 }
 
 // GetAllProcessVars returns all key-value pairs from bucketID merged with RootBucket (bucketID wins on conflict).

@@ -289,4 +289,25 @@ var _ = Describe("BoltDataStore", func() {
 			Expect(runs).To(BeEmpty())
 		})
 	})
+
+	Describe("Process var operations", func() {
+		It("should get a var set in the requested bucket", func() {
+			Expect(ds.SetProcessVar("exec-1", "DEMO_ENV", "dev")).To(Succeed())
+			value, err := ds.GetProcessVar("exec-1", "DEMO_ENV")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(value).To(Equal("dev"))
+		})
+
+		It("should fall back to the root bucket", func() {
+			Expect(ds.SetProcessVar(store.RootBucket, "DEMO_ENV", "root-dev")).To(Succeed())
+			value, err := ds.GetProcessVar("exec-1", "DEMO_ENV")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(value).To(Equal("root-dev"))
+		})
+
+		It("should error for a missing var", func() {
+			_, err := ds.GetProcessVar("exec-1", "MISSING")
+			Expect(err).To(HaveOccurred())
+		})
+	})
 })
