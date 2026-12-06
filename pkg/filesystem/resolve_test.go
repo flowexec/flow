@@ -97,6 +97,20 @@ var _ = Describe("ResolveWorkspace", func() {
 			Expect(res.Registered).To(BeFalse())
 		})
 
+		It("names a linked worktree after the registered workspace it was cut from", func() {
+			parent := mkWorkspace("repo")
+			worktree := mkWorkspace("elsewhere/repo-feature")
+			gitDir := mkDir("repo/.git/worktrees/repo-feature")
+			Expect(os.WriteFile(filepath.Join(gitDir, "commondir"), []byte("../..\n"), 0600)).To(Succeed())
+			Expect(os.WriteFile(filepath.Join(worktree, ".git"), []byte("gitdir: "+gitDir+"\n"), 0600)).To(Succeed())
+			cfg := dynamic(map[string]string{"main": parent}, "main")
+			res, err := filesystem.ResolveWorkspace(cfg, filesystem.ResolveOptions{Dir: mkDir("elsewhere/repo-feature/cmd")})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(res.Name).To(Equal("main"))
+			Expect(res.Path).To(Equal(worktree), "it still runs its own flow files")
+			Expect(res.Registered).To(BeFalse())
+		})
+
 		It("walks past a vendored copy inside a registered workspace", func() {
 			parent := mkWorkspace("repo")
 			mkWorkspace("repo/vendor/dep")
