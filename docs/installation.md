@@ -19,6 +19,15 @@ irm https://install.flowexec.io/win | iex
 ```
 :::
 
+The script verifies the download against the release checksums and installs to
+`/usr/local/bin`, using `sudo` only if that directory isn't writable. Set `FLOW_INSTALL_DIR` to
+install elsewhere, and `VERSION` to pin a release:
+
+```shell
+curl -sSL https://install.flowexec.io | FLOW_INSTALL_DIR=~/.local/bin bash
+curl -sSL https://install.flowexec.io | VERSION=v2.5.2 bash
+```
+
 Then check it's on your `PATH`:
 
 ```shell
