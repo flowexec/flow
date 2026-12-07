@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://flowexec.io/schemas/config_schema.json",
   "title": "Config",
-  "description": "User Configuration for the Flow CLI.\nIncludes configurations for workspaces, templates, I/O, and other settings for the CLI.\n\nIt is read from the user's flow config directory:\n- **MacOS**: `$HOME/Library/Application Support/flow`\n- **Linux**: `$HOME/.config/flow`\n- **Windows**: `%APPDATA%\\flow`\n\nAlternatively, a custom path can be set using the `FLOW_CONFIG_PATH` environment variable.\n",
+  "description": "User Configuration for the Flow CLI.\nIncludes configurations for workspaces, templates, I/O, and other settings for the CLI.\n\nIt is read from the user's flow config directory:\n- **MacOS**: `$HOME/Library/Application Support/flow`\n- **Linux**: `$HOME/.config/flow`\n- **Windows**: `%APPDATA%\\flow`\n\nSet the `FLOW_CONFIG_DIR` environment variable to use a different directory.\n\nflow keeps other data outside the config directory, each with its own override:\n- **Cache** (`FLOW_CACHE_DIR`): workspace and executable caches, the key-value store, and\n  git-sourced workspaces. Defaults to the OS user cache directory (`$HOME/.cache/flow` on Linux).\n- **State** (`FLOW_STATE_DIR`): execution logs and history. Defaults to `$HOME/.local/state/flow`\n  on Linux, `$HOME/Library/Logs/flow` on MacOS, and `%LOCALAPPDATA%\\flow` on Windows.\n",
   "type": "object",
   "required": [
     "workspaces",

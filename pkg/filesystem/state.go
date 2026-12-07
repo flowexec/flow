@@ -19,7 +19,7 @@ const FlowStateDirEnvVar = "FLOW_STATE_DIR"
 //   - Linux:   $XDG_STATE_HOME/flow (defaults to ~/.local/state/flow)
 //   - Windows: %LOCALAPPDATA%\flow
 func StateDirPath() string {
-	if dir := os.Getenv(FlowStateDirEnvVar); dir != "" {
+	if dir := dirFromEnv(FlowStateDirEnvVar); dir != "" {
 		return dir
 	}
 

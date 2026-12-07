@@ -15,7 +15,13 @@ It is read from the user's flow config directory:
 - **Linux**: `$HOME/.config/flow`
 - **Windows**: `%APPDATA%\flow`
 
-Alternatively, a custom path can be set using the `FLOW_CONFIG_PATH` environment variable.
+Set the `FLOW_CONFIG_DIR` environment variable to use a different directory.
+
+flow keeps other data outside the config directory, each with its own override:
+- **Cache** (`FLOW_CACHE_DIR`): workspace and executable caches, the key-value store, and
+  git-sourced workspaces. Defaults to the OS user cache directory (`$HOME/.cache/flow` on Linux).
+- **State** (`FLOW_STATE_DIR`): execution logs and history. Defaults to `$HOME/.local/state/flow`
+  on Linux, `$HOME/Library/Logs/flow` on MacOS, and `%LOCALAPPDATA%\flow` on Windows.
 
 
 ## Properties

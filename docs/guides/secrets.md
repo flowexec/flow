@@ -392,15 +392,15 @@ flow secret list
 
 ### Backup and Recovery
 
-Vault data is stored in your flow config directory:
+Vault data is stored in your flow cache directory:
 
 ```shell
 # Find your vaults
-ls ~/.config/flow/vaults/  # Linux
+ls ~/.cache/flow/vaults/  # Linux (or $FLOW_CACHE_DIR/vaults)
 ls ~/Library/Caches/flow/vaults/  # macOS
 
 # Backup (encrypted data is safe to copy)
-cp -r ~/.config/flow/vaults/ ~/backups/
+cp -r ~/.cache/flow/vaults/ ~/backups/
 ```
 
 Each vault you create gets its own configuration file and data file.
