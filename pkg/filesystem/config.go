@@ -13,7 +13,7 @@ import (
 const FlowConfigDirEnvVar = "FLOW_CONFIG_DIR"
 
 func ConfigDirPath() string {
-	if dir := os.Getenv(FlowConfigDirEnvVar); dir != "" {
+	if dir := dirFromEnv(FlowConfigDirEnvVar); dir != "" {
 		return dir
 	}
 

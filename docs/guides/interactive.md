@@ -270,3 +270,5 @@ flow config reset
 Your config is stored in:
 - **Linux**: `~/.config/flow/config.yaml`
 - **macOS**: `~/Library/Application Support/flow/config.yaml`
+
+Set `FLOW_CONFIG_DIR` to use a different directory.

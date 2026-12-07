@@ -10,7 +10,7 @@ import (
 const FlowCacheDirEnvVar = "FLOW_CACHE_DIR"
 
 func CachedDataDirPath() string {
-	if dir := os.Getenv(FlowCacheDirEnvVar); dir != "" {
+	if dir := dirFromEnv(FlowCacheDirEnvVar); dir != "" {
 		return dir
 	}
 
