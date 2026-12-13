@@ -6,7 +6,7 @@ description: "How to contribute to flow: set up a development environment, under
 # Contributing to flow
 
 <p class="badge-row">
-  <a href="https://deepwiki.com/flowexec/flow"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
+  <a href="https://deepwiki.com/flowexec/flow"><img src="https://img.shields.io/badge/DeepWiki-ask%20about%20flow-blue" alt="Ask DeepWiki"></a>
   <a href="https://pkg.go.dev/github.com/flowexec/flow"><img src="https://pkg.go.dev/badge/github.com/flowexec/flow.svg" alt="Go Reference"></a>
   <a href="https://github.com/flowexec/flow/actions?query=branch%3Amain"><img src="https://img.shields.io/github/check-runs/flowexec/flow/main" alt="GitHub branch check runs"></a>
   <a href="https://app.codecov.io/gh/flowexec/flow"><img src="https://img.shields.io/codecov/c/github/flowexec/flow" alt="Codecov"></a>
