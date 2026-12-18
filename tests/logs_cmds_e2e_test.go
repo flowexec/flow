@@ -163,7 +163,7 @@ var _ = Describe("logs e2e", Ordered, func() {
 			ctx.ExpectFailure()
 			err = run.Run(ctx.Context, "logs", "--last")
 			Expect(err).To(HaveOccurred())
-			Expect(ctx.ExitCalls()).To(ContainElement(ContainSubstring("No execution history found")))
+			Expect(ctx.ExitCalls()).To(ContainElement(ContainSubstring("no execution history found")))
 		})
 	})
 
@@ -172,7 +172,17 @@ var _ = Describe("logs e2e", Ordered, func() {
 			ctx.ExpectFailure()
 			err := run.Run(ctx.Context, "logs", "--since", "bogus")
 			Expect(err).To(HaveOccurred())
-			Expect(ctx.ExitCalls()).To(ContainElement(ContainSubstring("Invalid --since value")))
+			Expect(ctx.ExitCalls()).To(ContainElement(ContainSubstring("invalid --since value")))
+		})
+
+		It("emits an INVALID_INPUT envelope with --output json", func() {
+			ctx.ExpectFailure()
+			err := run.Run(ctx.Context, "logs", "--since", "bogus", "--output", "json")
+			Expect(err).To(HaveOccurred())
+			out, readErr := readFileContent(ctx.StdOut())
+			Expect(readErr).NotTo(HaveOccurred())
+			Expect(out).To(ContainSubstring(`"code":"INVALID_INPUT"`))
+			Expect(out).To(ContainSubstring("invalid --since value"))
 		})
 	})
 
