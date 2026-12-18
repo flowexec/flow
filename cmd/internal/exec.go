@@ -188,7 +188,7 @@ func execFunc(ctx *context.Context, cmd *cobra.Command, verb executable.Verb, ar
 	envMap := buildExecEnv(ctx, cmd, e)
 
 	startTime := time.Now()
-	prov := runProvenanceFromEnv()
+	prov := runProvenanceFromEnv().withLocation()
 	recordRunStart(ctx, ref, startTime, prov, transientMeta{})
 
 	stopSignals := cancelOnTermSignal(ctx, func(cancelErr error) {
@@ -585,6 +585,7 @@ func runTransientExecutable(
 	if meta.dir != "" {
 		prov.dir = meta.dir
 	}
+	prov = prov.withLocation()
 	recordRunStart(ctx, ref, startTime, prov, meta)
 
 	stopSignals := cancelOnTermSignal(ctx, func(cancelErr error) {
@@ -857,7 +858,8 @@ type provenance struct {
 	source, client, session string
 	// dir is where the run executed. Defaults to the process working directory, which is the
 	// caller's cwd; ad-hoc runs override it with their resolved --dir.
-	dir string
+	dir          string
+	branch, host string
 }
 
 // runProvenanceFromEnv resolves run provenance from environment variables set by the caller
@@ -874,6 +876,13 @@ func runProvenanceFromEnv() provenance {
 		session: store.RunEnvValue(store.RunSessionEnv),
 		dir:     wd,
 	}
+}
+
+// withLocation fills in the branch and host after dir is final, since ad-hoc runs move dir.
+func (p provenance) withLocation() provenance {
+	p.branch = git.CurrentBranch(p.dir)
+	p.host, _ = os.Hostname()
+	return p
 }
 
 // transientMeta describes what a transient run actually executed: the shell command for --cmd,
@@ -906,6 +915,8 @@ func recordRunStart(
 		ClientName: prov.client,
 		SessionID:  prov.session,
 		WorkingDir: prov.dir,
+		Branch:     prov.branch,
+		Host:       prov.host,
 		Command:    meta.command,
 		Spec:       meta.spec,
 		Label:      meta.label,
@@ -932,6 +943,8 @@ func recordExecution(
 		ClientName:  prov.client,
 		SessionID:   prov.session,
 		WorkingDir:  prov.dir,
+		Branch:      prov.branch,
+		Host:        prov.host,
 		Command:     meta.command,
 		Spec:        meta.spec,
 		Label:       meta.label,
