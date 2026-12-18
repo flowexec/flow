@@ -166,6 +166,12 @@ type ExecutionRecord struct {
 	// Ref, but the path is not, and it is the only thing separating two checkouts of the same
 	// repo — sibling git worktrees produce identical refs from different directories.
 	WorkingDir string `json:"workingDir,omitempty"`
+	// Branch is the git branch checked out in WorkingDir when the run started; empty outside a
+	// repository or on a detached HEAD.
+	Branch string `json:"branch,omitempty"`
+	// Host is the machine the run executed on, so history merged from several machines still says
+	// where each run happened.
+	Host string `json:"host,omitempty"`
 }
 
 // BackgroundRunStatus represents the state of a background run.

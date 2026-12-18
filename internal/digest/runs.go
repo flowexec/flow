@@ -117,6 +117,8 @@ func (r *resolver) runSection(id string) (*Section, error) {
 	setIf(s.Metadata, "label", rec.Label)
 	setIf(s.Metadata, "error", rec.Error)
 	setIf(s.Metadata, "workingDir", rec.WorkingDir)
+	setIf(s.Metadata, "branch", rec.Branch)
+	setIf(s.Metadata, "host", rec.Host)
 
 	s.addField("Ref", rec.Ref)
 	s.addField("Label", rec.Label)

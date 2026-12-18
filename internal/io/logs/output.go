@@ -32,6 +32,8 @@ type recordOutput struct {
 	ClientName  string `json:"clientName,omitempty"  yaml:"clientName,omitempty"`
 	SessionID   string `json:"sessionId,omitempty"   yaml:"sessionId,omitempty"`
 	WorkingDir  string `json:"workingDir,omitempty"  yaml:"workingDir,omitempty"`
+	Branch      string `json:"branch,omitempty"      yaml:"branch,omitempty"`
+	Host        string `json:"host,omitempty"        yaml:"host,omitempty"`
 
 	// Content and its companions are populated only when log content is requested.
 	Content              string `json:"content,omitempty"              yaml:"content,omitempty"`
@@ -60,6 +62,8 @@ func toRecordOutput(r UnifiedRecord, content ContentOptions, includeContent bool
 		ClientName: r.ClientName,
 		SessionID:  r.SessionID,
 		WorkingDir: r.WorkingDir,
+		Branch:     r.Branch,
+		Host:       r.Host,
 	}
 	if r.CompletedAt != nil {
 		out.CompletedAt = r.CompletedAt.Format(time.RFC3339)
@@ -203,6 +207,8 @@ func printRecordMetadata(record UnifiedRecord, stdout io.Writer) {
 		{"Client", record.ClientName},
 		{"Session", record.SessionID},
 		{"Directory", record.WorkingDir},
+		{"Branch", record.Branch},
+		{"Host", record.Host},
 		{"Error", record.Error},
 	} {
 		if f.value != "" {

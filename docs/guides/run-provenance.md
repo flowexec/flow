@@ -19,6 +19,8 @@ This page is the contract for setting it. For reading it back, see
 | `clientName` | Who drove it — e.g. `claude-code`, `cursor` |
 | `sessionId` | What it groups with, so one assistant's related runs stay together |
 | `workingDir` | Where it executed — the directory, not just the workspace |
+| `branch` | The git branch checked out there, empty outside a repository or on a detached HEAD |
+| `host` | The machine it ran on, so history gathered from several machines keeps its origin |
 
 `source` is compared as a plain string throughout, so the set is open. The three values above
 are what flow itself produces; anything embedding flow can record its own without waiting for
