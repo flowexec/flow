@@ -58,6 +58,16 @@ var _ = Describe("workspace e2e", Ordered, func() {
 			Expect(err).To(HaveOccurred())
 			Expect(ctx.ExitCalls()).To(ContainElement(ContainSubstring("invalid workspace name")))
 		})
+
+		It("emits an INVALID_INPUT envelope for --branch on a local path", func() {
+			ctx.ExpectFailure()
+			err := run.Run(ctx.Context, "workspace", "add", "local-branch", wsPath, "--branch", "main", "--output", "json")
+			Expect(err).To(HaveOccurred())
+			out, readErr := readFileContent(ctx.StdOut())
+			Expect(readErr).NotTo(HaveOccurred())
+			Expect(out).To(ContainSubstring(`"code":"INVALID_INPUT"`))
+			Expect(out).To(ContainSubstring("only supported with Git URLs"))
+		})
 	})
 
 	When("setting a workspace (flow workspace switch)", func() {

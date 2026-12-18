@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -11,6 +12,7 @@ import (
 	tuikitIO "github.com/flowexec/tuikit/io"
 	"github.com/spf13/cobra"
 
+	errhandler "github.com/flowexec/flow/v2/cmd/internal/errors"
 	"github.com/flowexec/flow/v2/cmd/internal/flags"
 	"github.com/flowexec/flow/v2/internal/io/logs"
 	"github.com/flowexec/flow/v2/internal/utils/process"
@@ -20,6 +22,8 @@ import (
 	"github.com/flowexec/flow/v2/pkg/store"
 	"github.com/flowexec/flow/v2/types/executable"
 )
+
+var errDataStoreUnavailable = errors.New("data store is not available")
 
 func RegisterLogsCmd(ctx *context.Context, rootCmd *cobra.Command) {
 	subCmd := &cobra.Command{
@@ -58,7 +62,7 @@ func RegisterLogsCmd(ctx *context.Context, rootCmd *cobra.Command) {
 			"If a ref is provided, only that executable's data is cleared.",
 		Args: cobra.ArbitraryArgs,
 		Run: func(cmd *cobra.Command, args []string) {
-			logsClearFunc(ctx, args)
+			logsClearFunc(ctx, cmd, args)
 		},
 	}
 
@@ -68,7 +72,7 @@ func RegisterLogsCmd(ctx *context.Context, rootCmd *cobra.Command) {
 		Long:  "Send a termination signal to a running background process identified by its run ID.",
 		Args:  cobra.ExactArgs(1),
 		Run: func(cmd *cobra.Command, args []string) {
-			logsKillFunc(ctx, args[0])
+			logsKillFunc(ctx, cmd, args[0])
 		},
 	}
 
@@ -78,7 +82,7 @@ func RegisterLogsCmd(ctx *context.Context, rootCmd *cobra.Command) {
 		Long:  "Stream the log output of a background process identified by its run ID.",
 		Args:  cobra.ExactArgs(1),
 		Run: func(cmd *cobra.Command, args []string) {
-			logsAttachFunc(ctx, args[0])
+			logsAttachFunc(ctx, cmd, args[0])
 		},
 	}
 
@@ -99,7 +103,8 @@ func logFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	lastEntry := flags.ValueFor[bool](cmd, *flags.LastLogEntryFlag, false)
 	outputFormat := flags.ValueFor[string](cmd, *flags.OutputFormatFlag, false)
 	if err := filesystem.EnsureLogsDir(); err != nil {
-		logger.Log().FatalErr(err)
+		errhandler.HandleFatal(ctx, cmd, err)
+		return
 	}
 
 	var records []logs.UnifiedRecord
@@ -111,10 +116,11 @@ func logFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 		records, err = logs.LoadRecords(ctx.DataStore, filesystem.LogsDir())
 	}
 	if err != nil {
-		logger.Log().FatalErr(err)
+		errhandler.HandleFatal(ctx, cmd, err)
+		return
 	}
 
-	filter := buildRecordFilter(cmd)
+	filter := buildRecordFilter(ctx, cmd)
 	records = logs.FilterRecords(records, filter)
 
 	if TUIEnabled(ctx, cmd) {
@@ -127,7 +133,8 @@ func logFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 
 	if lastEntry {
 		if len(records) == 0 {
-			logger.Log().Fatalf("No execution history found")
+			errhandler.HandleFatal(ctx, cmd, errors.New("no execution history found"))
+			return
 		}
 		logs.PrintLastRecord(outputFormat, records[0], ctx.StdOut(), contentOpts, includeContent)
 	} else {
@@ -149,7 +156,7 @@ func buildContentOptions(cmd *cobra.Command) (logs.ContentOptions, bool) {
 	return opts, includeContent
 }
 
-func buildRecordFilter(cmd *cobra.Command) logs.RecordFilter {
+func buildRecordFilter(ctx *context.Context, cmd *cobra.Command) logs.RecordFilter {
 	var f logs.RecordFilter
 
 	f.Workspace = flags.ValueFor[string](cmd, *flags.LogFilterWorkspaceFlag, false)
@@ -164,7 +171,8 @@ func buildRecordFilter(cmd *cobra.Command) logs.RecordFilter {
 	if sinceStr != "" {
 		d, err := logs.ParseAge(sinceStr)
 		if err != nil {
-			logger.Log().Fatalf("Invalid --since value %q: %v", sinceStr, err)
+			errhandler.HandleUsage(ctx, cmd, "invalid --since value %q: %v", sinceStr, err)
+			return f
 		}
 		f.Since = time.Now().Add(-d)
 	}
@@ -181,31 +189,34 @@ func expandRefArgs(ctx *context.Context, args []string) string {
 	return ref.String()
 }
 
-func logsClearFunc(ctx *context.Context, args []string) {
+func logsClearFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	if ctx.DataStore == nil {
-		logger.Log().Fatalf("data store is not available")
+		errhandler.HandleFatal(ctx, cmd, errDataStoreUnavailable)
+		return
 	}
 
 	if len(args) > 0 {
 		ref := expandRefArgs(ctx, args)
-		clearRefHistory(ctx, ref)
+		clearRefHistory(ctx, cmd, ref)
 		return
 	}
-	clearAllHistory(ctx)
+	clearAllHistory(ctx, cmd)
 }
 
-func clearRefHistory(ctx *context.Context, ref string) {
+func clearRefHistory(ctx *context.Context, cmd *cobra.Command, ref string) {
 	deleteAssociatedLogs(ctx, ref)
 	if err := ctx.DataStore.DeleteExecutionHistory(ref); err != nil {
-		logger.Log().FatalErr(err)
+		errhandler.HandleFatal(ctx, cmd, err)
+		return
 	}
 	logger.Log().Println(fmt.Sprintf("Cleared history and logs for %s.", ref))
 }
 
-func clearAllHistory(ctx *context.Context) {
+func clearAllHistory(ctx *context.Context, cmd *cobra.Command) {
 	refs, err := ctx.DataStore.ListExecutionRefs()
 	if err != nil {
-		logger.Log().FatalErr(err)
+		errhandler.HandleFatal(ctx, cmd, err)
+		return
 	}
 	for _, ref := range refs {
 		deleteAssociatedLogs(ctx, ref)
@@ -235,12 +246,14 @@ func deleteAssociatedLogs(ctx *context.Context, ref string) {
 // patterns as regular execution history.
 func logsRunningFunc(ctx *context.Context, cmd *cobra.Command) {
 	if ctx.DataStore == nil {
-		logger.Log().Fatalf("data store is not available")
+		errhandler.HandleFatal(ctx, cmd, errDataStoreUnavailable)
+		return
 	}
 
 	runs, err := ctx.DataStore.ListBackgroundRuns()
 	if err != nil {
-		logger.Log().FatalErr(err)
+		errhandler.HandleFatal(ctx, cmd, err)
+		return
 	}
 
 	// Prune stale entries and collect active runs.
@@ -272,27 +285,32 @@ func logsRunningFunc(ctx *context.Context, cmd *cobra.Command) {
 }
 
 // logsKillFunc terminates a background process by run ID.
-func logsKillFunc(ctx *context.Context, runID string) {
+func logsKillFunc(ctx *context.Context, cmd *cobra.Command, runID string) {
 	if ctx.DataStore == nil {
-		logger.Log().Fatalf("data store is not available")
+		errhandler.HandleFatal(ctx, cmd, errDataStoreUnavailable)
+		return
 	}
 
 	run, err := ctx.DataStore.GetBackgroundRun(runID)
 	if err != nil {
-		logger.Log().FatalErr(fmt.Errorf("background run %s not found: %w", runID, err))
+		errhandler.HandleFatal(ctx, cmd, fmt.Errorf("background run %s not found: %w", runID, err))
+		return
 	}
 
 	if run.Status != store.BackgroundRunning {
-		logger.Log().Fatalf("background run %s is not running (status: %s)", runID, run.Status)
+		errhandler.HandleFatal(ctx, cmd, fmt.Errorf("background run %s is not running (status: %s)", runID, run.Status))
+		return
 	}
 
 	proc, err := os.FindProcess(run.PID)
 	if err != nil {
-		logger.Log().FatalErr(fmt.Errorf("unable to find process %d: %w", run.PID, err))
+		errhandler.HandleFatal(ctx, cmd, fmt.Errorf("unable to find process %d: %w", run.PID, err))
+		return
 	}
 
 	if err := terminateProcess(proc); err != nil {
-		logger.Log().FatalErr(fmt.Errorf("failed to terminate process %d: %w", run.PID, err))
+		errhandler.HandleFatal(ctx, cmd, fmt.Errorf("failed to terminate process %d: %w", run.PID, err))
+		return
 	}
 
 	now := time.Now()
@@ -308,24 +326,29 @@ func logsKillFunc(ctx *context.Context, runID string) {
 
 // logsAttachFunc streams log output from a background process, tail-following
 // the log archive file until the process exits or the user interrupts.
-func logsAttachFunc(ctx *context.Context, runID string) {
+func logsAttachFunc(ctx *context.Context, cmd *cobra.Command, runID string) {
 	if ctx.DataStore == nil {
-		logger.Log().Fatalf("data store is not available")
+		errhandler.HandleFatal(ctx, cmd, errDataStoreUnavailable)
+		return
 	}
 
 	run, err := ctx.DataStore.GetBackgroundRun(runID)
 	if err != nil {
-		logger.Log().FatalErr(fmt.Errorf("background run %s not found: %w", runID, err))
+		errhandler.HandleFatal(ctx, cmd, fmt.Errorf("background run %s not found: %w", runID, err))
+		return
 	}
 
 	archivePath := run.LogArchiveID
 	if archivePath == "" {
-		logger.Log().Fatalf("no log output available for background run %s (archive not yet linked)", runID)
+		errhandler.HandleFatal(ctx, cmd,
+			fmt.Errorf("no log output available for background run %s (archive not yet linked)", runID))
+		return
 	}
 
 	f, err := os.Open(archivePath)
 	if err != nil {
-		logger.Log().FatalErr(fmt.Errorf("unable to open log archive: %w", err))
+		errhandler.HandleFatal(ctx, cmd, fmt.Errorf("unable to open log archive: %w", err))
+		return
 	}
 	defer f.Close()
 
@@ -366,7 +389,8 @@ func logsAttachFunc(ctx *context.Context, runID string) {
 		}
 
 		if readErr != nil && readErr != io.EOF {
-			logger.Log().FatalErr(fmt.Errorf("error reading log: %w", readErr))
+			errhandler.HandleFatal(ctx, cmd, fmt.Errorf("error reading log: %w", readErr))
+			return
 		}
 
 		time.Sleep(200 * time.Millisecond)

@@ -114,7 +114,12 @@ func addWorkspaceFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 		}
 		userConfig.GitWorkspaces[name] = source
 	} else {
-		path = initLocalWorkspace(name, pathOrURL, branch, tag)
+		var err error
+		path, err = initLocalWorkspace(name, pathOrURL, branch, tag)
+		if err != nil {
+			errhandler.HandleFatal(ctx, cmd, err)
+			return
+		}
 	}
 
 	userConfig.Workspaces[name] = path
@@ -139,17 +144,20 @@ func addWorkspaceFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	})
 }
 
-func initLocalWorkspace(name, pathOrURL, branch, tag string) string {
+func initLocalWorkspace(name, pathOrURL, branch, tag string) (string, error) {
 	if branch != "" || tag != "" {
-		logger.Log().Fatalf("--branch and --tag flags are only supported with Git URLs")
+		return "", flowerrors.NewUsageError("--branch and --tag flags are only supported with Git URLs")
 	}
-	path := resolveLocalPath(pathOrURL, name)
+	path, err := resolveLocalPath(pathOrURL, name)
+	if err != nil {
+		return "", err
+	}
 	if !filesystem.WorkspaceConfigExists(path) {
 		if err := filesystem.InitWorkspaceConfig(name, path); err != nil {
-			logger.Log().FatalErr(err)
+			return "", err
 		}
 	}
-	return path
+	return path, nil
 }
 
 func cloneGitWorkspace(name, gitURL, branch, tag string, depth int) (string, config.GitSource, error) {
@@ -241,36 +249,36 @@ func prepareGitWorkspacePull(ctx *context.Context, name, path string) (*workspac
 	return wsCfg, nil
 }
 
-func resolveLocalPath(path, name string) string {
+func resolveLocalPath(path, name string) (string, error) {
 	switch {
 	case path == "":
-		return filepath.Join(filesystem.CachedDataDirPath(), name)
+		return filepath.Join(filesystem.CachedDataDirPath(), name), nil
 	case path == "." || strings.HasPrefix(path, "./"):
 		wd, err := os.Getwd()
 		if err != nil {
-			logger.Log().FatalErr(err)
+			return "", err
 		}
 		if path == "." {
-			return wd
+			return wd, nil
 		}
-		return filepath.Join(wd, path[2:])
+		return filepath.Join(wd, path[2:]), nil
 	case path == "~" || strings.HasPrefix(path, "~/"):
 		hd, err := os.UserHomeDir()
 		if err != nil {
-			logger.Log().FatalErr(err)
+			return "", err
 		}
 		if path == "~" {
-			return hd
+			return hd, nil
 		}
-		return filepath.Join(hd, path[2:])
+		return filepath.Join(hd, path[2:]), nil
 	case !filepath.IsAbs(path):
 		wd, err := os.Getwd()
 		if err != nil {
-			logger.Log().FatalErr(err)
+			return "", err
 		}
-		return filepath.Join(wd, path)
+		return filepath.Join(wd, path), nil
 	default:
-		return filepath.Clean(path)
+		return filepath.Clean(path), nil
 	}
 }
 

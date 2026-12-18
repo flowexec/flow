@@ -659,14 +659,16 @@ func maybeLaunchBackground(ctx *context.Context, cmd *cobra.Command, ref executa
 	if os.Getenv(backgroundRunIDEnv) != "" {
 		return false
 	}
-	launchBackground(ctx, ref)
+	if err := launchBackground(ctx, ref); err != nil {
+		errhandler.HandleFatal(ctx, cmd, err)
+	}
 	return true
 }
 
 // launchBackground spawns a detached flow process for the current invocation and returns
 // immediately. The child re-runs this exact command (verb, args, and every flag) so ad-hoc
 // (--cmd), transient (--spec), and named executables all background identically.
-func launchBackground(ctx *context.Context, ref executable.Ref) {
+func launchBackground(ctx *context.Context, ref executable.Ref) error {
 	runID := uuid.New().String()[:8]
 
 	// Reconstruct the child command from this process's own args, dropping only the background
@@ -677,7 +679,7 @@ func launchBackground(ctx *context.Context, ref executable.Ref) {
 
 	flowBin, err := os.Executable()
 	if err != nil {
-		logger.Log().FatalErr(fmt.Errorf("unable to find flow binary: %w", err))
+		return fmt.Errorf("unable to find flow binary: %w", err)
 	}
 
 	child := osExec.Command(flowBin, childArgs...)
@@ -688,7 +690,7 @@ func launchBackground(ctx *context.Context, ref executable.Ref) {
 	child.Stdin = nil
 
 	if err := child.Start(); err != nil {
-		logger.Log().FatalErr(fmt.Errorf("failed to start background process: %w", err))
+		return fmt.Errorf("failed to start background process: %w", err)
 	}
 
 	run := store.BackgroundRun{
@@ -708,6 +710,7 @@ func launchBackground(ctx *context.Context, ref executable.Ref) {
 	_ = child.Process.Release()
 
 	logger.Log().Println(fmt.Sprintf("Started background run %s (PID %d) for %s", runID, run.PID, ref))
+	return nil
 }
 
 // backgroundChildArgs returns the CLI args for a detached child: the current process's args with
@@ -833,10 +836,12 @@ func buildExecEnv(ctx *context.Context, cmd *cobra.Command, e *executable.Execut
 	if len(textInputs) > 0 {
 		form, err := views.NewForm(logger.Theme(ctx.Config.Theme.String()), ctx.StdIn(), ctx.StdOut(), textInputs...)
 		if err != nil {
-			logger.Log().FatalErr(err)
+			errhandler.HandleFatal(ctx, cmd, err)
+			return envMap
 		}
 		if err := form.Run(ctx); err != nil {
-			logger.Log().FatalErr(err)
+			errhandler.HandleFatal(ctx, cmd, err)
+			return envMap
 		}
 		for key, val := range form.ValueMap() {
 			envMap[key] = fmt.Sprintf("%v", val)

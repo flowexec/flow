@@ -2,6 +2,7 @@ package internal
 
 import (
 	"bufio"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -81,7 +82,7 @@ func TUIEnabled(ctx *context.Context, cmd *cobra.Command) bool {
 func SetView(ctx *context.Context, cmd *cobra.Command, view tuikit.View) {
 	if TUIEnabled(ctx, cmd) {
 		if err := ctx.SetView(view); err != nil {
-			logger.Log().Fatal("unable to set view", "view", view.Type(), "error", err)
+			errhandler.HandleFatal(ctx, cmd, fmt.Errorf("unable to set %s view: %w", view.Type(), err))
 		}
 	} else {
 		logger.Log().Error("interactive mode is disabled", "view", view.Type())
@@ -93,7 +94,7 @@ func StartTUI(ctx *context.Context, cmd *cobra.Command) {
 		return
 	}
 	if err := ctx.TUIContainer().Start(); err != nil {
-		logger.Log().FatalErr(err)
+		errhandler.HandleFatal(ctx, cmd, err)
 	}
 }
 

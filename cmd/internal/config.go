@@ -8,7 +8,6 @@ import (
 	"time"
 
 	tuikitIO "github.com/flowexec/tuikit/io"
-	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 
 	errhandler "github.com/flowexec/flow/v2/cmd/internal/errors"
@@ -65,7 +64,8 @@ func resetConfigFunc(ctx *context.Context, cmd *cobra.Command, _ []string) {
 		DefaultLogMode: "logfmt",
 	}
 	if err := filesystem.WriteConfig(resetCfg); err != nil {
-		logger.Log().FatalErr(err)
+		errhandler.HandleFatal(ctx, cmd, err)
+		return
 	}
 	logger.Log().PlainTextSuccess("Restored flow configurations (workspaces, vaults, and templates preserved)")
 }
@@ -127,7 +127,7 @@ func registerSetWorkspaceModeCmd(ctx *context.Context, setCmd *cobra.Command) {
 	setCmd.AddCommand(workspaceModeCmd)
 }
 
-func setWorkspaceModeFunc(ctx *context.Context, _ *cobra.Command, args []string) {
+func setWorkspaceModeFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	mode := config.ConfigWorkspaceMode(strings.ToLower(args[0]))
 
 	userConfig := ctx.Config
@@ -136,7 +136,8 @@ func setWorkspaceModeFunc(ctx *context.Context, _ *cobra.Command, args []string)
 	}
 	userConfig.WorkspaceMode = mode
 	if err := filesystem.WriteConfig(userConfig); err != nil {
-		logger.Log().FatalErr(err)
+		errhandler.HandleFatal(ctx, cmd, err)
+		return
 	}
 	logger.Log().PlainTextSuccess(fmt.Sprintf("Workspace mode set to '%s'", string(mode)))
 }
@@ -152,13 +153,14 @@ func registerSetLogModeCmd(ctx *context.Context, setCmd *cobra.Command) {
 	setCmd.AddCommand(logModeCmd)
 }
 
-func setLogModeFunc(ctx *context.Context, _ *cobra.Command, args []string) {
+func setLogModeFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	mode := tuikitIO.LogMode(strings.ToLower(args[0]))
 
 	userConfig := ctx.Config
 	userConfig.DefaultLogMode = mode
 	if err := filesystem.WriteConfig(userConfig); err != nil {
-		logger.Log().FatalErr(err)
+		errhandler.HandleFatal(ctx, cmd, err)
+		return
 	}
 	logger.Log().PlainTextSuccess(fmt.Sprintf("Default log mode set to '%s'", mode))
 }
@@ -174,10 +176,11 @@ func registerSetTUICmd(ctx *context.Context, setCmd *cobra.Command) {
 	setCmd.AddCommand(tuiCmd)
 }
 
-func setInteractiveFunc(ctx *context.Context, _ *cobra.Command, args []string) {
+func setInteractiveFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	enabled, err := strconv.ParseBool(args[0])
 	if err != nil {
-		logger.Log().FatalErr(errors.Wrap(err, "invalid boolean value"))
+		errhandler.HandleUsage(ctx, cmd, "invalid boolean value: %v", err)
+		return
 	}
 
 	userConfig := ctx.Config
@@ -186,7 +189,8 @@ func setInteractiveFunc(ctx *context.Context, _ *cobra.Command, args []string) {
 	}
 	userConfig.Interactive.Enabled = enabled
 	if err := filesystem.WriteConfig(userConfig); err != nil {
-		logger.Log().FatalErr(err)
+		errhandler.HandleFatal(ctx, cmd, err)
+		return
 	}
 	strVal := strDisabled
 	if enabled {
@@ -210,7 +214,8 @@ func registerSetNotificationsCmd(ctx *context.Context, setCmd *cobra.Command) {
 func setNotificationsFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	enabled, err := strconv.ParseBool(args[0])
 	if err != nil {
-		logger.Log().FatalErr(errors.Wrap(err, "invalid boolean value"))
+		errhandler.HandleUsage(ctx, cmd, "invalid boolean value: %v", err)
+		return
 	}
 	sound := flags.ValueFor[bool](cmd, *flags.SetSoundNotificationFlag, false)
 
@@ -223,7 +228,8 @@ func setNotificationsFunc(ctx *context.Context, cmd *cobra.Command, args []strin
 		userConfig.Interactive.SoundOnCompletion = &enabled
 	}
 	if err := filesystem.WriteConfig(userConfig); err != nil {
-		logger.Log().FatalErr(err)
+		errhandler.HandleFatal(ctx, cmd, err)
+		return
 	}
 	strVal := strDisabled
 	if enabled {
@@ -243,10 +249,11 @@ func registerSetMouseCmd(ctx *context.Context, setCmd *cobra.Command) {
 	setCmd.AddCommand(mouseCmd)
 }
 
-func setMouseFunc(ctx *context.Context, _ *cobra.Command, args []string) {
+func setMouseFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	enabled, err := strconv.ParseBool(args[0])
 	if err != nil {
-		logger.Log().FatalErr(errors.Wrap(err, "invalid boolean value"))
+		errhandler.HandleUsage(ctx, cmd, "invalid boolean value: %v", err)
+		return
 	}
 
 	userConfig := ctx.Config
@@ -255,7 +262,8 @@ func setMouseFunc(ctx *context.Context, _ *cobra.Command, args []string) {
 	}
 	userConfig.Interactive.Mouse = &enabled
 	if err := filesystem.WriteConfig(userConfig); err != nil {
-		logger.Log().FatalErr(err)
+		errhandler.HandleFatal(ctx, cmd, err)
+		return
 	}
 	strVal := strDisabled
 	if enabled {
@@ -281,7 +289,7 @@ func registerSetThemeCmd(ctx *context.Context, setCmd *cobra.Command) {
 	setCmd.AddCommand(themeCmd)
 }
 
-func setThemeFunc(ctx *context.Context, _ *cobra.Command, args []string) {
+func setThemeFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	themeName := args[0]
 
 	userConfig := ctx.Config
@@ -290,7 +298,8 @@ func setThemeFunc(ctx *context.Context, _ *cobra.Command, args []string) {
 	}
 	userConfig.Theme = config.ConfigTheme(themeName)
 	if err := filesystem.WriteConfig(userConfig); err != nil {
-		logger.Log().FatalErr(err)
+		errhandler.HandleFatal(ctx, cmd, err)
+		return
 	}
 	logger.Log().PlainTextSuccess("Theme set to " + themeName)
 }
@@ -306,16 +315,18 @@ func registerSetUpdateCheckCmd(ctx *context.Context, setCmd *cobra.Command) {
 	setCmd.AddCommand(updateCheckCmd)
 }
 
-func setUpdateCheckFunc(ctx *context.Context, _ *cobra.Command, args []string) {
+func setUpdateCheckFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	enabled, err := strconv.ParseBool(args[0])
 	if err != nil {
-		logger.Log().FatalErr(errors.Wrap(err, "invalid boolean value"))
+		errhandler.HandleUsage(ctx, cmd, "invalid boolean value: %v", err)
+		return
 	}
 
 	userConfig := ctx.Config
 	userConfig.UpdateCheck = enabled
 	if err := filesystem.WriteConfig(userConfig); err != nil {
-		logger.Log().FatalErr(err)
+		errhandler.HandleFatal(ctx, cmd, err)
+		return
 	}
 	strVal := strDisabled
 	if enabled {
@@ -334,17 +345,19 @@ func registerSetTimeoutCmd(ctx *context.Context, setCmd *cobra.Command) {
 	setCmd.AddCommand(timeoutCmd)
 }
 
-func setTimeoutFunc(ctx *context.Context, _ *cobra.Command, args []string) {
+func setTimeoutFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	timeoutStr := args[0]
 	timeout, err := time.ParseDuration(timeoutStr)
 	if err != nil {
-		logger.Log().FatalErr(errors.Wrap(err, "invalid duration"))
+		errhandler.HandleUsage(ctx, cmd, "invalid duration: %v", err)
+		return
 	}
 
 	userConfig := ctx.Config
 	userConfig.DefaultTimeout = timeout
 	if err := filesystem.WriteConfig(userConfig); err != nil {
-		logger.Log().FatalErr(err)
+		errhandler.HandleFatal(ctx, cmd, err)
+		return
 	}
 	logger.Log().PlainTextSuccess("Default timeout set to " + timeoutStr)
 }
