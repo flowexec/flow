@@ -157,3 +157,55 @@ time="25 Sep 26 10:41 EDT" level=error msg="exit status 1"`
 		t.Errorf("unexpected output:\n got: %q\nwant: %q", got, want)
 	}
 }
+
+const mixedStreamLog = `time="25 Sep 26 10:41 EDT" level=info msg="compiling..." task=build
+time="25 Sep 26 10:41 EDT" level=info msg="warn: deprecated" task=build stream=stderr
+time="25 Sep 26 10:41 EDT" level=info msg="mentions stream=stderr inline"
+time="25 Sep 26 10:41 EDT" level=info msg="error: missing file" stream=stderr
+time="25 Sep 26 10:41 EDT" level=error msg="exit status 1"`
+
+func TestExtractContent_StreamStderrKeepsOnlyStderrInOrder(t *testing.T) {
+	res, err := logs.ExtractContent(mixedStreamLog, logs.ContentOptions{Stream: logs.StreamStderr})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	want := `time="25 Sep 26 10:41 EDT" level=info msg="warn: deprecated" task=build stream=stderr
+time="25 Sep 26 10:41 EDT" level=info msg="error: missing file" stream=stderr`
+	if res.Content != want {
+		t.Fatalf("unexpected content:\n got: %q\nwant: %q", res.Content, want)
+	}
+	if res.TotalLines != 5 || res.ReturnedLines != 2 || res.Truncated {
+		t.Fatalf("unexpected result %+v", res)
+	}
+}
+
+func TestExtractContent_StreamStdoutDropsStderr(t *testing.T) {
+	res, err := logs.ExtractContent(mixedStreamLog, logs.ContentOptions{Stream: logs.StreamStdout})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if strings.Contains(res.Content, "deprecated") || strings.Contains(res.Content, "missing file") {
+		t.Fatalf("expected stderr lines dropped, got %q", res.Content)
+	}
+	if res.ReturnedLines != 3 {
+		t.Fatalf("expected 3 lines, got %d: %q", res.ReturnedLines, res.Content)
+	}
+}
+
+func TestExtractContent_StreamAppliesBeforeGrepAndTail(t *testing.T) {
+	res, err := logs.ExtractContent(mixedStreamLog, logs.ContentOptions{
+		Stream: logs.StreamStderr, Grep: "msg=", Tail: 1,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(res.Content, "missing file") || res.ReturnedLines != 1 || !res.Truncated {
+		t.Fatalf("unexpected result %+v", res)
+	}
+}
+
+func TestExtractContent_InvalidStream(t *testing.T) {
+	if _, err := logs.ExtractContent("a", logs.ContentOptions{Stream: "both"}); err == nil {
+		t.Fatal("expected error for invalid stream")
+	}
+}

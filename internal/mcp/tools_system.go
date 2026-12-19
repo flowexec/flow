@@ -57,6 +57,9 @@ func addSystemTools(srv *server.MCPServer, executor CommandExecutor) {
 			"come last. Implies `content`.")),
 		mcp.WithString("grep", mcp.Description("Only log lines matching this regex, applied before `tail`. "+
 			"Implies `content`.")),
+		mcp.WithString("stream", mcp.Description("Only log lines from one output stream: stderr, or stdout "+
+			"for every other line. Applied before `grep`. Implies `content`."),
+			mcp.Enum("stdout", "stderr")),
 		mcp.WithNumber("max_bytes", mcp.Description(fmt.Sprintf(
 			"Keep the last N bytes of output per run (default %d, max %d)",
 			defaultLogContentMaxBytes, maxLogContentMaxBytes))),
@@ -233,13 +236,14 @@ func getExecutionLogsHandler(executor CommandExecutor) server.ToolHandlerFunc {
 }
 
 // logContentArgs translates the content-related request parameters into `flow logs` flags.
-// It returns no flags unless content was requested (via content/tail/grep), and always
+// It returns no flags unless content was requested (via content/tail/grep/stream), and always
 // enforces a byte cap — clamped into [1, maxLogContentMaxBytes] — so an under-specified
 // request can't flood the context window with an unbounded log dump.
 func logContentArgs(request mcp.CallToolRequest) []string {
 	tail := request.GetInt("tail", 0)
 	grep := request.GetString("grep", "")
-	if !request.GetBool("content", false) && tail <= 0 && grep == "" {
+	stream := request.GetString("stream", "")
+	if !request.GetBool("content", false) && tail <= 0 && grep == "" && stream == "" {
 		return nil
 	}
 
@@ -257,6 +261,9 @@ func logContentArgs(request mcp.CallToolRequest) []string {
 	}
 	if grep != "" {
 		args = append(args, "--grep", grep)
+	}
+	if stream != "" {
+		args = append(args, "--stream", stream)
 	}
 	return args
 }

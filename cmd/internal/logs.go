@@ -53,6 +53,7 @@ func RegisterLogsCmd(ctx *context.Context, rootCmd *cobra.Command) {
 	RegisterFlag(ctx, subCmd, *flags.LogContentFlag)
 	RegisterFlag(ctx, subCmd, *flags.LogTailFlag)
 	RegisterFlag(ctx, subCmd, *flags.LogGrepFlag)
+	RegisterFlag(ctx, subCmd, *flags.LogStreamFlag)
 	RegisterFlag(ctx, subCmd, *flags.LogMaxBytesFlag)
 
 	clearCmd := &cobra.Command{
@@ -130,6 +131,12 @@ func logFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	}
 
 	contentOpts, includeContent := buildContentOptions(cmd)
+	if contentOpts.Stream != "" {
+		if err := logs.ValidateStream(contentOpts.Stream); err != nil {
+			errhandler.HandleUsage(ctx, cmd, "invalid --stream value: %v", err)
+			return
+		}
+	}
 
 	if lastEntry {
 		if len(records) == 0 {
@@ -143,16 +150,17 @@ func logFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 }
 
 // buildContentOptions reads the log-content flags into a ContentOptions and reports whether
-// log output should be included in json/yaml output. Any of --tail/--grep/--max-bytes implies
-// content inclusion, matching their "implies --content" flag documentation.
+// log output should be included in json/yaml output. Any of --tail/--grep/--stream/--max-bytes
+// implies content inclusion, matching their "implies --content" flag documentation.
 func buildContentOptions(cmd *cobra.Command) (logs.ContentOptions, bool) {
 	opts := logs.ContentOptions{
 		Tail:     flags.ValueFor[int](cmd, *flags.LogTailFlag, false),
 		Grep:     flags.ValueFor[string](cmd, *flags.LogGrepFlag, false),
+		Stream:   strings.ToLower(flags.ValueFor[string](cmd, *flags.LogStreamFlag, false)),
 		MaxBytes: flags.ValueFor[int](cmd, *flags.LogMaxBytesFlag, false),
 	}
 	includeContent := flags.ValueFor[bool](cmd, *flags.LogContentFlag, false) ||
-		opts.Tail > 0 || opts.Grep != "" || opts.MaxBytes > 0
+		opts.Tail > 0 || opts.Grep != "" || opts.Stream != "" || opts.MaxBytes > 0
 	return opts, includeContent
 }
 
@@ -408,4 +416,5 @@ const logsExamples = `
   flow logs --running                # list active background processes
   flow logs -o json --tail 50        # include the last 50 lines of each run's output
   flow logs --last --grep ERROR      # last run, only lines matching /ERROR/
+  flow logs --last --stream stderr   # last run, only what the command wrote to stderr
 `
