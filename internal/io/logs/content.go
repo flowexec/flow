@@ -7,9 +7,12 @@ import (
 )
 
 // ContentOptions controls how a record's log output is sliced for display.
-// The operations apply in order — grep filter, then tail, then byte cap — and
-// each limit keeps the END of the log, since failures surface there.
+// The operations apply in order — stream filter, grep filter, then tail, then byte cap —
+// and each limit keeps the END of the log, since failures surface there.
 type ContentOptions struct {
+	// Stream keeps only lines from one output stream: StreamStderr or StreamStdout. Empty
+	// means every line.
+	Stream string
 	// Tail limits output to the last N lines (applied after Grep). 0 means no line limit.
 	Tail int
 	// Grep keeps only lines matching this regular expression. Empty means no filter.
@@ -39,6 +42,20 @@ func ExtractContent(raw string, opts ContentOptions) (ContentResult, error) {
 	// Split into lines without a trailing empty element from a final newline.
 	lines := strings.Split(strings.TrimSuffix(raw, "\n"), "\n")
 	res.TotalLines = len(lines)
+
+	if opts.Stream != "" {
+		if err := ValidateStream(opts.Stream); err != nil {
+			return res, err
+		}
+		wantStderr := opts.Stream == StreamStderr
+		kept := make([]string, 0, len(lines))
+		for _, ln := range lines {
+			if IsStderrLine(ln) == wantStderr {
+				kept = append(kept, ln)
+			}
+		}
+		lines = kept
+	}
 
 	if opts.Grep != "" {
 		re, err := regexp.Compile(opts.Grep)
@@ -79,9 +96,28 @@ func ExtractContent(raw string, opts ContentOptions) (ContentResult, error) {
 	return res, nil
 }
 
+// Stream names a run's output stream in the archived log's `stream` field.
+const (
+	StreamStdout = "stdout"
+	StreamStderr = "stderr"
+)
+
 // streamStderrField is the logfmt field the logger appends last on lines a command wrote
-// to stderr.
-const streamStderrField = " stream=stderr"
+// to stderr. Lines without a stream field are stdout or flow's own messages.
+const streamStderrField = " stream=" + StreamStderr
+
+// IsStderrLine reports whether an archived log line is one a command wrote to stderr.
+func IsStderrLine(line string) bool {
+	return strings.HasSuffix(line, streamStderrField)
+}
+
+// ValidateStream returns an error unless stream is StreamStdout or StreamStderr.
+func ValidateStream(stream string) error {
+	if stream != StreamStdout && stream != StreamStderr {
+		return fmt.Errorf("invalid stream %q: must be %s or %s", stream, StreamStdout, StreamStderr)
+	}
+	return nil
+}
 
 // HideStreamField drops the trailing stream=stderr field from archived logfmt lines. The
 // field tells machine readers a command's stderr apart from flow's own errors; human-readable

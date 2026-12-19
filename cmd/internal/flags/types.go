@@ -303,6 +303,13 @@ var LogGrepFlag = &Metadata{
 	Required: false,
 }
 
+var LogStreamFlag = &Metadata{
+	Name:     "stream",
+	Usage:    "Include only log lines from one output stream: stderr, or stdout for every other line (implies --content).",
+	Default:  "",
+	Required: false,
+}
+
 var LogMaxBytesFlag = &Metadata{
 	Name:     "max-bytes",
 	Usage:    "Cap included log output to the last N bytes, keeping the tail (implies --content).",

@@ -967,6 +967,18 @@ var _ = Describe("MCP Server", func() {
 				Expect(err).ToNot(HaveOccurred())
 			})
 
+			It("should forward stream and imply content", func() {
+				mockExecutor.EXPECT().
+					Execute("logs", "--output", "json", "--content", "--max-bytes", "50000", "--stream", "stderr").
+					Return(`{"history":[]}`, nil)
+
+				_, err := mcpClient.CallTool(ctx, newCallToolRequest("get_execution_logs", map[string]interface{}{
+					"stream": "stderr",
+				}))
+
+				Expect(err).ToNot(HaveOccurred())
+			})
+
 			It("should not request content when no content option is set", func() {
 				mockExecutor.EXPECT().
 					Execute("logs", "--output", "json").
