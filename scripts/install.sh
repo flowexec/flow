@@ -103,7 +103,13 @@ echo "Verified checksum for $ARCHIVE"
 
 echo "Installing $BINARY $VERSION to $INSTALL_DIR..."
 if [ "$OS" = "windows" ]; then
-    unzip -o -q "$DOWNLOAD_PATH" -d "$TMP_DIR"
+    if command -v unzip >/dev/null 2>&1; then
+        unzip -o -q "$DOWNLOAD_PATH" -d "$TMP_DIR"
+    else
+        # Git Bash ships without unzip, and its GNU tar can't read zip files.
+        powershell.exe -NoProfile -NonInteractive -Command \
+            "Expand-Archive -LiteralPath '$(cygpath -w "$DOWNLOAD_PATH")' -DestinationPath '$(cygpath -w "$TMP_DIR")' -Force"
+    fi
     mkdir -p "$INSTALL_DIR"
     mv "$TMP_DIR/$BINARY_NAME" "$INSTALL_DIR/$BINARY_NAME"
 else
