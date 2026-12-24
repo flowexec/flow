@@ -22,6 +22,7 @@ flow config remove verb status
 | Flag | Type | Description |
 |------|------|-------------|
 | `-h, --help` |  | help for verb |
+| `-o, --output` | `string` | Output format. One of: yaml, json, or tui. |
 
 ## Options inherited from parent commands
 

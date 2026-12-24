@@ -16,6 +16,7 @@ flow config set timeout DURATION [flags]
 | Flag | Type | Description |
 |------|------|-------------|
 | `-h, --help` |  | help for timeout |
+| `-o, --output` | `string` | Output format. One of: yaml, json, or tui. |
 
 ## Options inherited from parent commands
 

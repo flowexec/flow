@@ -16,6 +16,7 @@ flow config reset [flags]
 | Flag | Type | Description |
 |------|------|-------------|
 | `-h, --help` |  | help for reset |
+| `-o, --output` | `string` | Output format. One of: yaml, json, or tui. |
 | `-y, --yes` |  | Skip confirmation prompts |
 
 ## Options inherited from parent commands

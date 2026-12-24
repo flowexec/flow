@@ -16,6 +16,7 @@ flow config set mouse [true|false] [flags]
 | Flag | Type | Description |
 |------|------|-------------|
 | `-h, --help` |  | help for mouse |
+| `-o, --output` | `string` | Output format. One of: yaml, json, or tui. |
 
 ## Options inherited from parent commands
 

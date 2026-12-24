@@ -4,6 +4,7 @@ package tests_test
 
 import (
 	stdCtx "context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 
@@ -57,6 +58,29 @@ var _ = Describe("custom verbs e2e", func() {
 			Expect(cfg.CustomVerbs).To(Equal([]string{"status", "health"}))
 		})
 
+		It("emits a JSON envelope with the added verbs", func() {
+			Expect(run.Run(ctx.Context, "config", "add", "verb", "status", "--output", "json")).To(Succeed())
+			out, err := readFileContent(ctx.StdOut())
+			Expect(err).NotTo(HaveOccurred())
+			var env successEnvelope
+			Expect(json.Unmarshal([]byte(out), &env)).To(Succeed(), "expected a JSON envelope, got: %s", out)
+			Expect(env.Result.Message).To(Equal("Registered verbs: status"))
+			Expect(env.Result.Data).To(HaveKeyWithValue("added", ConsistOf("status")))
+			Expect(env.Result.Data).To(HaveKeyWithValue("customVerbs", ConsistOf("status")))
+		})
+
+		It("emits a JSON envelope with an empty added list when nothing is new", func() {
+			setup("config", "add", "verb", "status")
+			Expect(run.Run(ctx.Context, "config", "add", "verb", "status", "--output", "json")).To(Succeed())
+			out, err := readFileContent(ctx.StdOut())
+			Expect(err).NotTo(HaveOccurred())
+			Expect(out).To(ContainSubstring(`"added":[]`))
+			var env successEnvelope
+			Expect(json.Unmarshal([]byte(out), &env)).To(Succeed(), "expected a JSON envelope, got: %s", out)
+			Expect(env.Result.Message).To(Equal("Verbs already registered: status"))
+			Expect(env.Result.Data).To(HaveKeyWithValue("customVerbs", ConsistOf("status")))
+		})
+
 		It("skips verbs that are already registered", func() {
 			setup("config", "add", "verb", "status")
 			Expect(run.Run(ctx.Context, "config", "add", "verb", "status")).To(Succeed())
@@ -108,6 +132,18 @@ var _ = Describe("custom verbs e2e", func() {
 			cfg, err := filesystem.LoadConfig()
 			Expect(err).NotTo(HaveOccurred())
 			Expect(cfg.CustomVerbs).To(Equal([]string{"health"}))
+		})
+
+		It("emits a JSON envelope with the remaining verbs", func() {
+			setup("config", "add", "verb", "status", "health")
+			Expect(run.Run(ctx.Context, "config", "remove", "verb", "status", "--output", "json")).To(Succeed())
+			out, err := readFileContent(ctx.StdOut())
+			Expect(err).NotTo(HaveOccurred())
+			var env successEnvelope
+			Expect(json.Unmarshal([]byte(out), &env)).To(Succeed(), "expected a JSON envelope, got: %s", out)
+			Expect(env.Result.Message).To(Equal("Removed verbs: status"))
+			Expect(env.Result.Data).To(HaveKeyWithValue("removed", ConsistOf("status")))
+			Expect(env.Result.Data).To(HaveKeyWithValue("customVerbs", ConsistOf("health")))
 		})
 
 		It("rejects a verb that is not registered", func() {

@@ -29,6 +29,7 @@ flow config set container-command docker docker   # back to the default
 | Flag | Type | Description |
 |------|------|-------------|
 | `-h, --help` |  | help for container-command |
+| `-o, --output` | `string` | Output format. One of: yaml, json, or tui. |
 
 ## Options inherited from parent commands
 

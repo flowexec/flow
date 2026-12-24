@@ -23,6 +23,7 @@ flow config set namespace default
 | Flag | Type | Description |
 |------|------|-------------|
 | `-h, --help` |  | help for namespace |
+| `-o, --output` | `string` | Output format. One of: yaml, json, or tui. |
 
 ## Options inherited from parent commands
 

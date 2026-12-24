@@ -31,6 +31,7 @@ flow config set log-retention --max-age 168h --max-count 200
 | `--max-age` | `string` | Remove run logs older than this duration (for example 720h). 0 removes the limit. |
 | `--max-count` | `int` | Keep at most this many run logs. 0 removes the limit. |
 | `--max-size-mb` | `int` | Keep the total size of run logs under this many megabytes. 0 removes the limit. |
+| `-o, --output` | `string` | Output format. One of: yaml, json, or tui. |
 
 ## Options inherited from parent commands
 

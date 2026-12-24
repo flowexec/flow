@@ -4,6 +4,7 @@ package tests_test
 
 import (
 	stdCtx "context"
+	"encoding/json"
 	"os"
 	"strings"
 
@@ -11,7 +12,15 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/flowexec/flow/v2/tests/utils"
+	"gopkg.in/yaml.v3"
 )
+
+type successEnvelope struct {
+	Result struct {
+		Message string         `json:"message" yaml:"message"`
+		Data    map[string]any `json:"data"    yaml:"data"`
+	} `json:"result" yaml:"result"`
+}
 
 var _ = Describe("config e2e", Ordered, func() {
 	var (
@@ -304,6 +313,73 @@ var _ = Describe("config e2e", Ordered, func() {
 			ctx.ExpectFailure()
 			Expect(run.Run(ctx.Context, "config", "set", "container-command", "lxc", "lxc")).To(HaveOccurred())
 			Expect(ctx.ExitCalls()).To(ContainElement(ContainSubstring("invalid container runtime")))
+		})
+	})
+
+	When("a setter is run with --output json", func() {
+		DescribeTable("emits a success envelope with the new value",
+			func(args []string, message, key string, value any) {
+				Expect(run.Run(ctx.Context, append(args, "--output", "json")...)).To(Succeed())
+				out, err := readFileContent(ctx.StdOut())
+				Expect(err).NotTo(HaveOccurred())
+				var env successEnvelope
+				Expect(json.Unmarshal([]byte(out), &env)).To(Succeed(), "expected a JSON envelope, got: %s", out)
+				Expect(env.Result.Message).To(ContainSubstring(message))
+				if key == "" {
+					Expect(env.Result.Data).To(BeEmpty())
+					return
+				}
+				Expect(env.Result.Data).To(HaveKeyWithValue(key, value))
+			},
+			Entry("namespace", []string{"config", "set", "namespace", "ns1"},
+				"Namespace set to ns1", "currentNamespace", "ns1"),
+			Entry("workspace-mode", []string{"config", "set", "workspace-mode", "fixed"},
+				"Workspace mode set to 'fixed'", "workspaceMode", "fixed"),
+			Entry("log-mode", []string{"config", "set", "log-mode", "text"},
+				"Default log mode set to 'text'", "defaultLogMode", "text"),
+			Entry("tui", []string{"config", "set", "tui", "false"},
+				"Interactive UI disabled", "enabled", false),
+			Entry("notifications", []string{"config", "set", "notifications", "true"},
+				"Notifications enabled", "notifyOnCompletion", true),
+			Entry("mouse", []string{"config", "set", "mouse", "true"},
+				"Mouse support enabled", "mouse", true),
+			Entry("theme", []string{"config", "set", "theme", "dracula"},
+				"Theme set to dracula", "theme", "dracula"),
+			Entry("update-check", []string{"config", "set", "update-check", "false"},
+				"CLI update checks disabled", "updateCheck", false),
+			Entry("timeout", []string{"config", "set", "timeout", "90s"},
+				"Default timeout set to 90s", "defaultTimeout", "1m30s"),
+			Entry("log-retention", []string{"config", "set", "log-retention", "--max-count", "50"},
+				"Log retention set:", "maxCount", float64(50)),
+			Entry("container-runtime", []string{"config", "set", "container-runtime", "podman"},
+				"Containers set: runtime podman", "container", HaveKeyWithValue("runtime", "podman")),
+			Entry("reset", []string{"config", "reset", "--yes"},
+				"Restored flow configurations", "", nil),
+		)
+	})
+
+	When("notifications are set with --sound and --output json", func() {
+		It("reports soundOnCompletion alongside notifyOnCompletion", func() {
+			Expect(run.Run(ctx.Context, "config", "set", "notifications", "true", "--sound", "--output", "json")).
+				To(Succeed())
+			out, err := readFileContent(ctx.StdOut())
+			Expect(err).NotTo(HaveOccurred())
+			var env successEnvelope
+			Expect(json.Unmarshal([]byte(out), &env)).To(Succeed(), "expected a JSON envelope, got: %s", out)
+			Expect(env.Result.Data).To(HaveKeyWithValue("notifyOnCompletion", true))
+			Expect(env.Result.Data).To(HaveKeyWithValue("soundOnCompletion", true))
+		})
+	})
+
+	When("a setter is run with --output yaml", func() {
+		It("emits a YAML success envelope", func() {
+			Expect(run.Run(ctx.Context, "config", "set", "theme", "light", "--output", "yaml")).To(Succeed())
+			out, err := readFileContent(ctx.StdOut())
+			Expect(err).NotTo(HaveOccurred())
+			var env successEnvelope
+			Expect(yaml.Unmarshal([]byte(out), &env)).To(Succeed(), "expected a YAML envelope, got: %s", out)
+			Expect(env.Result.Message).To(Equal("Theme set to light"))
+			Expect(env.Result.Data).To(HaveKeyWithValue("theme", "light"))
 		})
 	})
 })
