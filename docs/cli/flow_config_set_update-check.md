@@ -16,6 +16,7 @@ flow config set update-check [true|false] [flags]
 | Flag | Type | Description |
 |------|------|-------------|
 | `-h, --help` |  | help for update-check |
+| `-o, --output` | `string` | Output format. One of: yaml, json, or tui. |
 
 ## Options inherited from parent commands
 

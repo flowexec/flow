@@ -12,10 +12,10 @@ import (
 
 	errhandler "github.com/flowexec/flow/v2/cmd/internal/errors"
 	"github.com/flowexec/flow/v2/cmd/internal/flags"
+	"github.com/flowexec/flow/v2/cmd/internal/response"
 	configIO "github.com/flowexec/flow/v2/internal/io/config"
 	"github.com/flowexec/flow/v2/pkg/context"
 	"github.com/flowexec/flow/v2/pkg/filesystem"
-	"github.com/flowexec/flow/v2/pkg/logger"
 	"github.com/flowexec/flow/v2/types/config"
 	"github.com/flowexec/flow/v2/types/executable"
 )
@@ -43,6 +43,7 @@ func registerConfigResetCmd(ctx *context.Context, configCmd *cobra.Command) {
 		Run:   func(cmd *cobra.Command, args []string) { resetConfigFunc(ctx, cmd, args) },
 	}
 	RegisterFlag(ctx, resetCmd, *flags.YesFlag)
+	RegisterFlag(ctx, resetCmd, *flags.OutputFormatFlag)
 	configCmd.AddCommand(resetCmd)
 }
 
@@ -67,7 +68,7 @@ func resetConfigFunc(ctx *context.Context, cmd *cobra.Command, _ []string) {
 		errhandler.HandleFatal(ctx, cmd, err)
 		return
 	}
-	logger.Log().PlainTextSuccess("Restored flow configurations (workspaces, vaults, and templates preserved)")
+	response.HandleSuccess(ctx, cmd, "Restored flow configurations (workspaces, vaults, and templates preserved)", nil)
 }
 
 func registerSetConfigCmd(ctx *context.Context, configCmd *cobra.Command) {
@@ -100,6 +101,7 @@ func registerSetNamespaceCmd(ctx *context.Context, setCmd *cobra.Command) {
 		Args:    cobra.ExactArgs(1),
 		Run:     func(cmd *cobra.Command, args []string) { setNamespaceFunc(ctx, cmd, args) },
 	}
+	RegisterFlag(ctx, namespaceCmd, *flags.OutputFormatFlag)
 	setCmd.AddCommand(namespaceCmd)
 }
 
@@ -113,7 +115,7 @@ func setNamespaceFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	if err := filesystem.WriteConfig(userConfig); err != nil {
 		errhandler.HandleFatal(ctx, cmd, err)
 	}
-	logger.Log().PlainTextSuccess("Namespace set to " + namespace)
+	response.HandleSuccess(ctx, cmd, "Namespace set to "+namespace, map[string]any{"currentNamespace": namespace})
 }
 
 func registerSetWorkspaceModeCmd(ctx *context.Context, setCmd *cobra.Command) {
@@ -124,6 +126,7 @@ func registerSetWorkspaceModeCmd(ctx *context.Context, setCmd *cobra.Command) {
 		ValidArgs: []string{"fixed", "dynamic"},
 		Run:       func(cmd *cobra.Command, args []string) { setWorkspaceModeFunc(ctx, cmd, args) },
 	}
+	RegisterFlag(ctx, workspaceModeCmd, *flags.OutputFormatFlag)
 	setCmd.AddCommand(workspaceModeCmd)
 }
 
@@ -139,7 +142,8 @@ func setWorkspaceModeFunc(ctx *context.Context, cmd *cobra.Command, args []strin
 		errhandler.HandleFatal(ctx, cmd, err)
 		return
 	}
-	logger.Log().PlainTextSuccess(fmt.Sprintf("Workspace mode set to '%s'", string(mode)))
+	response.HandleSuccess(ctx, cmd, fmt.Sprintf("Workspace mode set to '%s'", string(mode)),
+		map[string]any{"workspaceMode": string(mode)})
 }
 
 func registerSetLogModeCmd(ctx *context.Context, setCmd *cobra.Command) {
@@ -150,6 +154,7 @@ func registerSetLogModeCmd(ctx *context.Context, setCmd *cobra.Command) {
 		ValidArgs: []string{"logfmt", "json", "text", "hidden"},
 		Run:       func(cmd *cobra.Command, args []string) { setLogModeFunc(ctx, cmd, args) },
 	}
+	RegisterFlag(ctx, logModeCmd, *flags.OutputFormatFlag)
 	setCmd.AddCommand(logModeCmd)
 }
 
@@ -162,7 +167,8 @@ func setLogModeFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 		errhandler.HandleFatal(ctx, cmd, err)
 		return
 	}
-	logger.Log().PlainTextSuccess(fmt.Sprintf("Default log mode set to '%s'", mode))
+	response.HandleSuccess(ctx, cmd, fmt.Sprintf("Default log mode set to '%s'", mode),
+		map[string]any{"defaultLogMode": string(mode)})
 }
 
 func registerSetTUICmd(ctx *context.Context, setCmd *cobra.Command) {
@@ -173,6 +179,7 @@ func registerSetTUICmd(ctx *context.Context, setCmd *cobra.Command) {
 		ValidArgs: []string{"true", "false"},
 		Run:       func(cmd *cobra.Command, args []string) { setInteractiveFunc(ctx, cmd, args) },
 	}
+	RegisterFlag(ctx, tuiCmd, *flags.OutputFormatFlag)
 	setCmd.AddCommand(tuiCmd)
 }
 
@@ -196,7 +203,7 @@ func setInteractiveFunc(ctx *context.Context, cmd *cobra.Command, args []string)
 	if enabled {
 		strVal = strEnabled
 	}
-	logger.Log().PlainTextSuccess("Interactive UI " + strVal)
+	response.HandleSuccess(ctx, cmd, "Interactive UI "+strVal, map[string]any{"enabled": enabled})
 }
 
 func registerSetNotificationsCmd(ctx *context.Context, setCmd *cobra.Command) {
@@ -208,6 +215,7 @@ func registerSetNotificationsCmd(ctx *context.Context, setCmd *cobra.Command) {
 		Run:       func(cmd *cobra.Command, args []string) { setNotificationsFunc(ctx, cmd, args) },
 	}
 	RegisterFlag(ctx, notificationsCmd, *flags.SetSoundNotificationFlag)
+	RegisterFlag(ctx, notificationsCmd, *flags.OutputFormatFlag)
 	setCmd.AddCommand(notificationsCmd)
 }
 
@@ -235,7 +243,11 @@ func setNotificationsFunc(ctx *context.Context, cmd *cobra.Command, args []strin
 	if enabled {
 		strVal = strEnabled
 	}
-	logger.Log().PlainTextSuccess("Notifications " + strVal)
+	data := map[string]any{"notifyOnCompletion": enabled}
+	if sound {
+		data["soundOnCompletion"] = enabled
+	}
+	response.HandleSuccess(ctx, cmd, "Notifications "+strVal, data)
 }
 
 func registerSetMouseCmd(ctx *context.Context, setCmd *cobra.Command) {
@@ -246,6 +258,7 @@ func registerSetMouseCmd(ctx *context.Context, setCmd *cobra.Command) {
 		ValidArgs: []string{"true", "false"},
 		Run:       func(cmd *cobra.Command, args []string) { setMouseFunc(ctx, cmd, args) },
 	}
+	RegisterFlag(ctx, mouseCmd, *flags.OutputFormatFlag)
 	setCmd.AddCommand(mouseCmd)
 }
 
@@ -269,7 +282,7 @@ func setMouseFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	if enabled {
 		strVal = strEnabled
 	}
-	logger.Log().PlainTextSuccess("Mouse support " + strVal)
+	response.HandleSuccess(ctx, cmd, "Mouse support "+strVal, map[string]any{"mouse": enabled})
 }
 
 func registerSetThemeCmd(ctx *context.Context, setCmd *cobra.Command) {
@@ -286,6 +299,7 @@ func registerSetThemeCmd(ctx *context.Context, setCmd *cobra.Command) {
 		},
 		Run: func(cmd *cobra.Command, args []string) { setThemeFunc(ctx, cmd, args) },
 	}
+	RegisterFlag(ctx, themeCmd, *flags.OutputFormatFlag)
 	setCmd.AddCommand(themeCmd)
 }
 
@@ -301,7 +315,7 @@ func setThemeFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 		errhandler.HandleFatal(ctx, cmd, err)
 		return
 	}
-	logger.Log().PlainTextSuccess("Theme set to " + themeName)
+	response.HandleSuccess(ctx, cmd, "Theme set to "+themeName, map[string]any{"theme": themeName})
 }
 
 func registerSetUpdateCheckCmd(ctx *context.Context, setCmd *cobra.Command) {
@@ -312,6 +326,7 @@ func registerSetUpdateCheckCmd(ctx *context.Context, setCmd *cobra.Command) {
 		ValidArgs: []string{"true", "false"},
 		Run:       func(cmd *cobra.Command, args []string) { setUpdateCheckFunc(ctx, cmd, args) },
 	}
+	RegisterFlag(ctx, updateCheckCmd, *flags.OutputFormatFlag)
 	setCmd.AddCommand(updateCheckCmd)
 }
 
@@ -332,7 +347,7 @@ func setUpdateCheckFunc(ctx *context.Context, cmd *cobra.Command, args []string)
 	if enabled {
 		strVal = strEnabled
 	}
-	logger.Log().PlainTextSuccess("CLI update checks " + strVal)
+	response.HandleSuccess(ctx, cmd, "CLI update checks "+strVal, map[string]any{"updateCheck": enabled})
 }
 
 func registerSetTimeoutCmd(ctx *context.Context, setCmd *cobra.Command) {
@@ -342,6 +357,7 @@ func registerSetTimeoutCmd(ctx *context.Context, setCmd *cobra.Command) {
 		Args:  cobra.ExactArgs(1),
 		Run:   func(cmd *cobra.Command, args []string) { setTimeoutFunc(ctx, cmd, args) },
 	}
+	RegisterFlag(ctx, timeoutCmd, *flags.OutputFormatFlag)
 	setCmd.AddCommand(timeoutCmd)
 }
 
@@ -359,7 +375,8 @@ func setTimeoutFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 		errhandler.HandleFatal(ctx, cmd, err)
 		return
 	}
-	logger.Log().PlainTextSuccess("Default timeout set to " + timeoutStr)
+	response.HandleSuccess(ctx, cmd, "Default timeout set to "+timeoutStr,
+		map[string]any{"defaultTimeout": timeout.String()})
 }
 
 func registerSetLogRetentionCmd(ctx *context.Context, setCmd *cobra.Command) {
@@ -379,6 +396,7 @@ func registerSetLogRetentionCmd(ctx *context.Context, setCmd *cobra.Command) {
 	RegisterFlag(ctx, retentionCmd, *flags.LogRetentionMaxCountFlag)
 	MarkOneFlagRequired(retentionCmd,
 		flags.LogRetentionMaxAgeFlag.Name, flags.LogRetentionMaxSizeFlag.Name, flags.LogRetentionMaxCountFlag.Name)
+	RegisterFlag(ctx, retentionCmd, *flags.OutputFormatFlag)
 	setCmd.AddCommand(retentionCmd)
 }
 
@@ -418,7 +436,13 @@ func setLogRetentionFunc(ctx *context.Context, cmd *cobra.Command, _ []string) {
 	if err := filesystem.WriteConfig(userConfig); err != nil {
 		errhandler.HandleFatal(ctx, cmd, err)
 	}
-	logger.Log().PlainTextSuccess("Log retention set: " + userConfig.LogRetentionSummary())
+	// Effective limits, with defaults filled in; 0 means no limit.
+	policy := userConfig.LogRetentionPolicy()
+	response.HandleSuccess(ctx, cmd, "Log retention set: "+userConfig.LogRetentionSummary(), map[string]any{
+		"maxAge":    policy.MaxAge.String(),
+		"maxSizeMB": policy.MaxTotalSize / (1024 * 1024),
+		"maxCount":  policy.MaxFiles,
+	})
 }
 
 func registerSetContainerRuntimeCmd(ctx *context.Context, setCmd *cobra.Command) {
@@ -433,6 +457,7 @@ func registerSetContainerRuntimeCmd(ctx *context.Context, setCmd *cobra.Command)
 		ValidArgs: []string{"auto", "docker", "podman"},
 		Run:       func(cmd *cobra.Command, args []string) { setContainerRuntimeFunc(ctx, cmd, args) },
 	}
+	RegisterFlag(ctx, runtimeCmd, *flags.OutputFormatFlag)
 	setCmd.AddCommand(runtimeCmd)
 }
 
@@ -473,6 +498,7 @@ func registerSetContainerCommandCmd(ctx *context.Context, setCmd *cobra.Command)
 		return fmt.Errorf("%w: put the runtime's flags after `--`, e.g. "+
 			"`flow config set container-command docker docker -- --context colima`", err)
 	})
+	RegisterFlag(ctx, commandCmd, *flags.OutputFormatFlag)
 	setCmd.AddCommand(commandCmd)
 }
 
@@ -512,7 +538,8 @@ func setContainerConfig(ctx *context.Context, cmd *cobra.Command, change func(*c
 		errhandler.HandleFatal(ctx, cmd, err)
 		return
 	}
-	logger.Log().PlainTextSuccess("Containers set: " + userConfig.ContainerSummary())
+	response.HandleSuccess(ctx, cmd, "Containers set: "+userConfig.ContainerSummary(),
+		map[string]any{"container": userConfig.Container})
 }
 
 func registerAddConfigCmd(ctx *context.Context, configCmd *cobra.Command) {
@@ -528,6 +555,7 @@ func registerAddConfigCmd(ctx *context.Context, configCmd *cobra.Command) {
 		Args:    cobra.MinimumNArgs(1),
 		Run:     func(cmd *cobra.Command, args []string) { addVerbFunc(ctx, cmd, args) },
 	}
+	RegisterFlag(ctx, verbCmd, *flags.OutputFormatFlag)
 	addCmd.AddCommand(verbCmd)
 	configCmd.AddCommand(addCmd)
 }
@@ -552,7 +580,10 @@ func addVerbFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 		added = append(added, name)
 	}
 	if len(added) == 0 {
-		logger.Log().PlainTextInfo("Verbs already registered: " + strings.Join(args, ", "))
+		response.HandleSuccess(ctx, cmd, "Verbs already registered: "+strings.Join(args, ", "), map[string]any{
+			"added":       added,
+			"customVerbs": userConfig.CustomVerbs,
+		})
 		return
 	}
 
@@ -567,7 +598,10 @@ func addVerbFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 		errhandler.HandleFatal(ctx, cmd, err)
 		return
 	}
-	logger.Log().PlainTextSuccess("Registered verbs: " + strings.Join(added, ", "))
+	response.HandleSuccess(ctx, cmd, "Registered verbs: "+strings.Join(added, ", "), map[string]any{
+		"added":       added,
+		"customVerbs": userConfig.CustomVerbs,
+	})
 }
 
 func isRootCommandName(root *cobra.Command, name string) bool {
@@ -602,6 +636,7 @@ func registerRemoveConfigCmd(ctx *context.Context, configCmd *cobra.Command) {
 		},
 		Run: func(cmd *cobra.Command, args []string) { removeVerbFunc(ctx, cmd, args) },
 	}
+	RegisterFlag(ctx, verbCmd, *flags.OutputFormatFlag)
 	removeCmd.AddCommand(verbCmd)
 	configCmd.AddCommand(removeCmd)
 }
@@ -627,7 +662,10 @@ func removeVerbFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 		errhandler.HandleFatal(ctx, cmd, err)
 		return
 	}
-	logger.Log().PlainTextSuccess("Removed verbs: " + strings.Join(args, ", "))
+	response.HandleSuccess(ctx, cmd, "Removed verbs: "+strings.Join(args, ", "), map[string]any{
+		"removed":     args,
+		"customVerbs": userConfig.CustomVerbs,
+	})
 }
 
 func registerConfigGetCmd(ctx *context.Context, configCmd *cobra.Command) {

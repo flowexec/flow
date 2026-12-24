@@ -16,6 +16,7 @@ flow config set log-mode [logfmt|json|text|hidden] [flags]
 | Flag | Type | Description |
 |------|------|-------------|
 | `-h, --help` |  | help for log-mode |
+| `-o, --output` | `string` | Output format. One of: yaml, json, or tui. |
 
 ## Options inherited from parent commands
 
