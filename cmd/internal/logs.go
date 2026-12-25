@@ -33,9 +33,17 @@ func RegisterLogsCmd(ctx *context.Context, rootCmd *cobra.Command) {
 		Example: logsExamples,
 		Long: "View execution history recorded in the data store, with associated log output. " +
 			"Optionally filter by executable reference.",
-		Args:    cobra.ArbitraryArgs,
-		PreRun:  func(cmd *cobra.Command, args []string) { StartTUI(ctx, cmd) },
-		PostRun: func(cmd *cobra.Command, args []string) { WaitForTUI(ctx, cmd) },
+		Args: cobra.ArbitraryArgs,
+		PreRun: func(cmd *cobra.Command, args []string) {
+			if logsTUIEnabled(ctx, cmd) {
+				StartTUI(ctx, cmd)
+			}
+		},
+		PostRun: func(cmd *cobra.Command, args []string) {
+			if logsTUIEnabled(ctx, cmd) {
+				WaitForTUI(ctx, cmd)
+			}
+		},
 		Run: func(cmd *cobra.Command, args []string) {
 			logFunc(ctx, cmd, args)
 		},
@@ -124,7 +132,7 @@ func logFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	filter := buildRecordFilter(ctx, cmd)
 	records = logs.FilterRecords(records, filter)
 
-	if TUIEnabled(ctx, cmd) {
+	if logsTUIEnabled(ctx, cmd) {
 		view := logs.NewUnifiedLogView(ctx.TUIContainer(), records, lastEntry, ctx.DataStore)
 		SetView(ctx, cmd, view)
 		return
@@ -147,6 +155,17 @@ func logFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	} else {
 		logs.PrintRecords(outputFormat, records, contentOpts, includeContent)
 	}
+}
+
+// logsTUIEnabled reports whether `flow logs` should open the TUI. The TUI can't apply the
+// content flags, so setting any of them selects the printed output instead.
+func logsTUIEnabled(ctx *context.Context, cmd *cobra.Command) bool {
+	return TUIEnabled(ctx, cmd) && !hasContentFlags(cmd)
+}
+
+func hasContentFlags(cmd *cobra.Command) bool {
+	_, includeContent := buildContentOptions(cmd)
+	return includeContent
 }
 
 // buildContentOptions reads the log-content flags into a ContentOptions and reports whether
@@ -283,7 +302,7 @@ func logsRunningFunc(ctx *context.Context, cmd *cobra.Command) {
 
 	outputFormat := flags.ValueFor[string](cmd, *flags.OutputFormatFlag, false)
 
-	if TUIEnabled(ctx, cmd) {
+	if logsTUIEnabled(ctx, cmd) {
 		view := logs.NewBackgroundRunsView(ctx.TUIContainer(), active, ctx.DataStore)
 		SetView(ctx, cmd, view)
 		return
