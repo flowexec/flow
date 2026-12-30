@@ -11,6 +11,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/flowexec/flow/v2/pkg/filesystem"
 	"github.com/flowexec/flow/v2/tests/utils"
 	"gopkg.in/yaml.v3"
 )
@@ -66,11 +67,21 @@ var _ = Describe("config e2e", Ordered, func() {
 			Expect(out).To(ContainSubstring("Namespace set to parent/child"))
 		})
 
-		It("should reject an invalid namespace", func() {
+		It("should reject an invalid namespace without writing it", func() {
+			before, err := filesystem.LoadConfig()
+			Expect(err).NotTo(HaveOccurred())
+
 			ctx.ExpectFailure()
-			err := run.Run(ctx.Context, "config", "set", "namespace", "parent//child")
+			err = run.Run(ctx.Context, "config", "set", "namespace", "parent//child")
 			Expect(err).To(HaveOccurred())
 			Expect(ctx.ExitCalls()).To(ContainElement(ContainSubstring("invalid namespace")))
+
+			after, err := filesystem.LoadConfig()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(after.CurrentNamespace).To(Equal(before.CurrentNamespace))
+			out, err := readFileContent(ctx.StdOut())
+			Expect(err).NotTo(HaveOccurred())
+			Expect(out).NotTo(ContainSubstring("Namespace set"))
 		})
 	})
 
@@ -217,6 +228,9 @@ var _ = Describe("config e2e", Ordered, func() {
 			err := run.Run(ctx.Context, "config", "set", "log-retention", "--max-age", "bogus")
 			Expect(err).To(HaveOccurred())
 			Expect(ctx.ExitCalls()).To(ContainElement(ContainSubstring("invalid --max-age")))
+			out, err := readFileContent(ctx.StdOut())
+			Expect(err).NotTo(HaveOccurred())
+			Expect(out).NotTo(ContainSubstring("Log retention set"))
 		})
 
 		It("fatals on a negative limit", func() {
