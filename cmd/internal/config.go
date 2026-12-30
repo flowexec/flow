@@ -109,11 +109,13 @@ func setNamespaceFunc(ctx *context.Context, cmd *cobra.Command, args []string) {
 	namespace := args[0]
 	if err := executable.ValidateNamespace(namespace); err != nil {
 		errhandler.HandleUsage(ctx, cmd, "%s", err.Error())
+		return
 	}
 	userConfig := ctx.Config
 	userConfig.CurrentNamespace = namespace
 	if err := filesystem.WriteConfig(userConfig); err != nil {
 		errhandler.HandleFatal(ctx, cmd, err)
+		return
 	}
 	response.HandleSuccess(ctx, cmd, "Namespace set to "+namespace, map[string]any{"currentNamespace": namespace})
 }
@@ -413,6 +415,7 @@ func setLogRetentionFunc(ctx *context.Context, cmd *cobra.Command, _ []string) {
 		maxAge, err := time.ParseDuration(raw)
 		if err != nil {
 			errhandler.HandleUsage(ctx, cmd, "invalid --max-age %q: %v", raw, err)
+			return
 		}
 		retention.MaxAge = &maxAge
 	}
@@ -435,6 +438,7 @@ func setLogRetentionFunc(ctx *context.Context, cmd *cobra.Command, _ []string) {
 	userConfig.LogRetention = &retention
 	if err := filesystem.WriteConfig(userConfig); err != nil {
 		errhandler.HandleFatal(ctx, cmd, err)
+		return
 	}
 	// Effective limits, with defaults filled in; 0 means no limit.
 	policy := userConfig.LogRetentionPolicy()
@@ -507,6 +511,7 @@ func setContainerCommandFunc(ctx *context.Context, cmd *cobra.Command, args []st
 	// as one of flow's own.
 	if dash := cmd.ArgsLenAtDash(); (dash == -1 && len(args) != 2) || (dash != -1 && dash != 2) {
 		errhandler.HandleUsage(ctx, cmd, "expected a runtime and a command, then `--` before any flags")
+		return
 	}
 	family := config.ContainerRuntime(strings.ToLower(args[0]))
 	setContainerConfig(ctx, cmd, func(c *config.Config) error {
