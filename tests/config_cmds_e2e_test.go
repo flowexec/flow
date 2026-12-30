@@ -264,6 +264,49 @@ var _ = Describe("config e2e", Ordered, func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(out).To(ContainSubstring("Aborting"))
 		})
+
+		It("keeps the prompt off stdout with --output json", func() {
+			reader, writer, err := os.Pipe()
+			Expect(err).NotTo(HaveOccurred())
+			_, err = writer.Write([]byte("y\n"))
+			Expect(err).ToNot(HaveOccurred())
+			stdErr, err := os.CreateTemp(GinkgoT().TempDir(), "stderr")
+			Expect(err).NotTo(HaveOccurred())
+
+			ctx.SetIO(reader, ctx.StdOut())
+			ctx.SetStdErr(stdErr)
+			Expect(run.Run(ctx.Context, "config", "reset", "-o", "json")).To(Succeed())
+
+			out, err := readFileContent(ctx.StdOut())
+			Expect(err).NotTo(HaveOccurred())
+			var env successEnvelope
+			Expect(json.Unmarshal([]byte(out), &env)).To(Succeed(), "expected only a JSON envelope, got: %s", out)
+			Expect(env.Result.Message).To(ContainSubstring("Restored flow configurations"))
+
+			errOut, err := readFileContent(stdErr)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(errOut).To(ContainSubstring("Are you sure you want to continue?"))
+		})
+
+		It("writes nothing to stdout when declined with --output json", func() {
+			reader, writer, err := os.Pipe()
+			Expect(err).NotTo(HaveOccurred())
+			_, err = writer.Write([]byte("n\n"))
+			Expect(err).ToNot(HaveOccurred())
+			stdErr, err := os.CreateTemp(GinkgoT().TempDir(), "stderr")
+			Expect(err).NotTo(HaveOccurred())
+
+			ctx.SetIO(reader, ctx.StdOut())
+			ctx.SetStdErr(stdErr)
+			Expect(run.Run(ctx.Context, "config", "reset", "-o", "json")).To(Succeed())
+
+			out, err := readFileContent(ctx.StdOut())
+			Expect(err).NotTo(HaveOccurred())
+			Expect(strings.TrimSpace(out)).To(BeEmpty())
+			errOut, err := readFileContent(stdErr)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(errOut).To(ContainSubstring("Aborting"))
+		})
 	})
 
 	When("setting the container runtime (flow config set container-runtime)", func() {

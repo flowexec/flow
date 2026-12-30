@@ -13,6 +13,7 @@ import (
 
 	errhandler "github.com/flowexec/flow/v2/cmd/internal/errors"
 	"github.com/flowexec/flow/v2/cmd/internal/flags"
+	"github.com/flowexec/flow/v2/cmd/internal/response"
 	flowIO "github.com/flowexec/flow/v2/internal/io"
 	"github.com/flowexec/flow/v2/internal/version"
 	"github.com/flowexec/flow/v2/pkg/context"
@@ -194,7 +195,7 @@ func confirmed(ctx *context.Context, cmd *cobra.Command, title string) bool {
 		}
 		resp = form.FindByKey("confirm").Value()
 	} else {
-		logger.Log().PlainTextInfo(title)
+		confirmNotice(ctx, cmd, title, false)
 		line, _ := bufio.NewReader(ctx.StdIn()).ReadString('\n')
 		resp = strings.TrimSpace(line)
 		if resp == "" {
@@ -206,7 +207,19 @@ func confirmed(ctx *context.Context, cmd *cobra.Command, title string) bool {
 	case "y", "yes", "true", "1":
 		return true
 	default:
-		logger.Log().Warnf("Aborting")
+		confirmNotice(ctx, cmd, "Aborting", true)
 		return false
+	}
+}
+
+// confirmNotice keeps prompt text off stdout when --output is json or yaml, so stdout holds only the envelope.
+func confirmNotice(ctx *context.Context, cmd *cobra.Command, msg string, warn bool) {
+	switch {
+	case response.IsStructured(cmd):
+		_, _ = fmt.Fprintln(ctx.StdErr(), msg)
+	case warn:
+		logger.Log().Warn(msg)
+	default:
+		logger.Log().PlainTextInfo(msg)
 	}
 }
