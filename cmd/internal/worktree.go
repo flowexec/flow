@@ -228,6 +228,9 @@ func enrichWorktreeDisplay(d *worktreeIO.DisplayInfo, repoRoot string, measure b
 		if merged, err := git.BranchMerged(repoRoot, d.Branch); err == nil {
 			d.Merged = merged
 		}
+		if gone, err := git.UpstreamGone(repoRoot, d.Branch); err == nil {
+			d.Gone = gone
+		}
 	}
 }
 

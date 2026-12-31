@@ -290,6 +290,28 @@ func TestBranchMergedOnRemoteOnly(t *testing.T) {
 	}
 }
 
+func TestUpstreamGone(t *testing.T) {
+	origin := initBareRepo(t)
+	clone := filepath.Join(t.TempDir(), "clone")
+	gitRun(t, origin, "clone", origin, clone)
+	gitRun(t, clone, "branch", "gone")
+	gitRun(t, clone, "branch", "kept")
+	gitRun(t, clone, "branch", "local")
+	gitRun(t, clone, "push", "-u", "origin", "gone", "kept")
+	gitRun(t, origin, "branch", "-D", "gone")
+	gitRun(t, clone, "fetch", "--prune", "origin")
+
+	for branch, want := range map[string]bool{"gone": true, "kept": false, "local": false} {
+		got, err := git.UpstreamGone(clone, branch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("UpstreamGone(%q) = %v, want %v", branch, got, want)
+		}
+	}
+}
+
 func TestAddWorktreeExistingBranch(t *testing.T) {
 	repo := initBareRepo(t)
 

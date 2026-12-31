@@ -86,6 +86,7 @@ type worktreeEntry struct {
 	Ahead     int    `json:"ahead"`
 	Behind    int    `json:"behind"`
 	Merged    bool   `json:"merged,omitempty"`
+	Gone      bool   `json:"upstreamGone,omitempty"`
 	SizeBytes int64  `json:"sizeBytes"`
 	Size      string `json:"size"`
 }
