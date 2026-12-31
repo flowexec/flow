@@ -22,6 +22,7 @@ type DisplayInfo struct {
 	Ahead     int    `json:"ahead"                  yaml:"ahead"`
 	Behind    int    `json:"behind"                 yaml:"behind"`
 	Merged    bool   `json:"merged,omitempty"       yaml:"merged,omitempty"`
+	Gone      bool   `json:"upstreamGone,omitempty" yaml:"upstreamGone,omitempty"`
 	Locked    bool   `json:"locked,omitempty"       yaml:"locked,omitempty"`
 	Prunable  bool   `json:"prunable,omitempty"     yaml:"prunable,omitempty"`
 	SizeBytes int64  `json:"sizeBytes"              yaml:"sizeBytes"`

@@ -205,6 +205,20 @@ func BranchMerged(repoDir, branch string) (bool, error) {
 	return squashMerged(root, branch, target), nil
 }
 
+// UpstreamGone reports whether branch tracks a remote branch that no longer exists, such as one
+// deleted after its pull request closed and then pruned by a fetch. A branch with no upstream is not gone.
+func UpstreamGone(repoDir, branch string) (bool, error) {
+	root, err := RepoCommonDir(repoDir)
+	if err != nil {
+		return false, err
+	}
+	output, err := gitOutput(root, "for-each-ref", "--format=%(upstream:track)", "refs/heads/"+branch)
+	if err != nil {
+		return false, fmt.Errorf("reading upstream of %s: %w", branch, err)
+	}
+	return strings.TrimSpace(output) == "[gone]", nil
+}
+
 // mergeTarget is the ref a branch lands on: the remote's default branch when there is one,
 // since a local default that is never pulled would miss everything merged upstream.
 func mergeTarget(root string) (string, error) {

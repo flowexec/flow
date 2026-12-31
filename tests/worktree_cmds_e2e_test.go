@@ -138,6 +138,51 @@ var _ = Describe("worktree commands e2e", Serial, Ordered, func() {
 			}
 			Expect(branches).To(HaveKey("test-branch"))
 		})
+
+		It("reports branches whose upstream was deleted", func() {
+			wsDir := ctx.WorkspaceDir()
+			// Not "origin", so the default-branch and merge checks of later specs are unaffected.
+			const remote = "gone-test"
+			origin := filepath.Join(GinkgoT().TempDir(), "origin.git")
+			gitCmd(GinkgoTB(), wsDir, "init", "--bare", origin)
+			gitCmd(GinkgoTB(), wsDir, "remote", "add", remote, origin)
+
+			wtRoot := GinkgoT().TempDir()
+			for _, branch := range []string{"gone-branch", "kept-branch", "local-branch"} {
+				gitCmd(GinkgoTB(), wsDir, "worktree", "add", "-b", branch, filepath.Join(wtRoot, branch))
+			}
+			DeferCleanup(func() {
+				for _, branch := range []string{"gone-branch", "kept-branch", "local-branch"} {
+					gitCmd(GinkgoTB(), wsDir, "worktree", "remove", "--force", filepath.Join(wtRoot, branch))
+					gitCmd(GinkgoTB(), wsDir, "branch", "-D", branch)
+				}
+				gitCmd(GinkgoTB(), wsDir, "remote", "remove", remote)
+			})
+			gitCmd(GinkgoTB(), wsDir, "push", "-u", remote, "gone-branch", "kept-branch")
+
+			// Delete on the remote side, as a closed PR's branch would be, then prune locally.
+			gitCmd(GinkgoTB(), origin, "branch", "-D", "gone-branch")
+			gitCmd(GinkgoTB(), wsDir, "fetch", "--prune", remote)
+
+			stdOut := ctx.StdOut()
+			Expect(run.Run(
+				ctx.Context, "worktree", "list", "--output", "json",
+			)).To(Succeed())
+			out, err := readFileContent(stdOut)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(out).To(ContainSubstring(`"upstreamGone":true`))
+
+			var entries []worktreeIO.DisplayInfo
+			Expect(json.Unmarshal([]byte(out), &entries)).To(Succeed())
+			gone := make(map[string]bool)
+			for _, e := range entries {
+				gone[e.Branch] = e.Gone
+			}
+			Expect(gone).To(HaveKeyWithValue("gone-branch", true))
+			Expect(gone).To(HaveKeyWithValue("kept-branch", false))
+			Expect(gone).To(HaveKeyWithValue("local-branch", false))
+			Expect(gone).To(HaveKeyWithValue("main", false))
+		})
 	})
 
 	Describe("flow worktree remove", func() {

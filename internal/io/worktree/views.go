@@ -90,6 +90,8 @@ func worktreeTrackingLabel(wt DisplayInfo) string {
 	switch {
 	case wt.Merged:
 		return "merged"
+	case wt.Gone:
+		return "gone"
 	case wt.Ahead > 0 && wt.Behind > 0:
 		return fmt.Sprintf("↑%d ↓%d", wt.Ahead, wt.Behind)
 	case wt.Ahead > 0:
