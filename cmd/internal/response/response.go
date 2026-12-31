@@ -33,12 +33,24 @@ type ResultDetail struct {
 // yaml, and falls back to logger.Log().PlainTextSuccess for plain-text mode.
 func HandleSuccess(ctx *context.Context, cmd *cobra.Command, message string, data map[string]any) {
 	format := outputFormat(cmd)
+	if isStructuredFormat(format) {
+		writeEnvelope(ctx, format, message, data)
+		return
+	}
+	logger.Log().PlainTextSuccess(message)
+}
 
+// IsStructured reports whether cmd's --output asks for a json or yaml envelope on stdout.
+func IsStructured(cmd *cobra.Command) bool {
+	return isStructuredFormat(outputFormat(cmd))
+}
+
+func isStructuredFormat(format string) bool {
 	switch format {
 	case "json", "yaml", "yml":
-		writeEnvelope(ctx, format, message, data)
+		return true
 	default:
-		logger.Log().PlainTextSuccess(message)
+		return false
 	}
 }
 
