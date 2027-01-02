@@ -57,3 +57,36 @@ func TestTUIEnabled_NonTTY(t *testing.T) {
 		})
 	}
 }
+
+func TestUseConfirmForm(t *testing.T) {
+	cases := []struct {
+		name   string
+		format string
+		tty    bool
+		want   bool
+	}{
+		{name: "tty, no output flag", format: "", tty: true, want: true},
+		{name: "tty, tui", format: "tui", tty: true, want: true},
+		{name: "tty, json", format: "json", tty: true, want: false},
+		{name: "tty, yaml", format: "yaml", tty: true, want: false},
+		{name: "tty, yml", format: "yml", tty: true, want: false},
+		{name: "no tty, no output flag", format: "", tty: false, want: false},
+		{name: "no tty, json", format: "json", tty: false, want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := nonTTYContext(t)
+			cmd := &cobra.Command{Use: "test"}
+			RegisterFlag(ctx, cmd, *flags.OutputFormatFlag)
+			if tc.format != "" {
+				if err := cmd.Flags().Set(flags.OutputFormatFlag.Name, tc.format); err != nil {
+					t.Fatalf("unable to set output flag: %v", err)
+				}
+			}
+
+			if got := useConfirmForm(cmd, tc.tty); got != tc.want {
+				t.Errorf("useConfirmForm(tty=%v, format=%q) = %v, want %v", tc.tty, tc.format, got, tc.want)
+			}
+		})
+	}
+}
