@@ -180,7 +180,7 @@ func confirmed(ctx *context.Context, cmd *cobra.Command, title string) bool {
 		return true
 	}
 	var resp string
-	if flowIO.TTYAttached(ctx.StdIn(), ctx.StdOut()) {
+	if useConfirmForm(cmd, flowIO.TTYAttached(ctx.StdIn(), ctx.StdOut())) {
 		form, err := views.NewForm(
 			logger.Theme(ctx.Config.Theme.String()),
 			ctx.StdIn(),
@@ -210,6 +210,12 @@ func confirmed(ctx *context.Context, cmd *cobra.Command, title string) bool {
 		confirmNotice(ctx, cmd, "Aborting", true)
 		return false
 	}
+}
+
+// useConfirmForm reports whether confirmed should draw the interactive form. With --output json or
+// yaml the line prompt is used even on a terminal, so the form never renders ahead of the envelope.
+func useConfirmForm(cmd *cobra.Command, ttyAttached bool) bool {
+	return ttyAttached && !response.IsStructured(cmd)
 }
 
 // confirmNotice keeps prompt text off stdout when --output is json or yaml, so stdout holds only the envelope.
